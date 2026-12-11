@@ -57,6 +57,9 @@ netrust serve --port 8088
 
 ## Features
 
+![katalog](docs/ui-hyprland.png)
+![player](docs/ui-hyprland-player.png)
+
 - Trending grid + live search (350 ms debounce), Semua / Film / Serial filters
 - Movie & series detail: poster, backdrop, genres, rating, episodes per season
 - **Tonton** / **Lanjut 0:53** — resume from the last position
