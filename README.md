@@ -1,137 +1,169 @@
 # netRust
 
-Native Linux client for **IDLIX** — one Rust binary, its own GTK window, no
-browser and no Windows app. Catalog, search, watchlist, favourites,
-continue-watching, and 1080p playback with the player inside the window, built
-on the API mapped in `API.md`.
+A native Linux client for **IDLIX**, written in Rust. One binary, its own GTK
+window, no browser tab and no Windows app. The catalog, search, watchlist,
+favourites, continue-watching and 1080p playback all live inside the window.
 
-```
-src/api.rs        HTTP client: cookie session, browser UA, refresh-on-401
-src/playback.rs   gate -> claim -> redeem, signed playlist, token renewal
-src/server.rs     local server: /api/*, /hls/*, /img, /assets, ui.html
-src/history.rs    local watch history (Lanjut Tonton)
-src/main.rs       GTK3 + WebKitGTK window, server on a background thread
-src/bin/netrust.rs  CLI: catalog, account, library, play, serve
-ui.html           single-page UI (grid, detail, episodes, player)
-assets/           hls.js, icon
-netrust.desktop   desktop entry
-install.sh        build + install to ~/.local/bin and the menu (no root)
-API.md            endpoint map + playback chain from the reverse engineering
-```
-
-## Requirements
-
-| Butuh | Kenapa |
-|---|---|
-| `cargo` (rustup) | build the binary |
-| `gtk3`, `webkit2gtk-4.1` | the window and the webview |
-| `gst-plugins-good`, `gst-plugins-bad`, `gst-libav` | decode H.264/AAC inside the webview |
-| `mpv` (opsional) | the **mpv** button, for a separate player window |
-| akun IDLIX (free tier cukup) | `claim` needs a logged-in session |
-
-```bash
-sudo pacman -S --needed gtk3 webkit2gtk-4.1 gst-plugins-good gst-plugins-bad gst-libav mpv
-```
-
-## Build & install
-
-```bash
-./install.sh            # cargo build --release + ~/.local/bin + menu entry
-netrust-desktop         # the window
-netrust serve --port 8088   # server only, if you want it in a browser
-```
-
-## CLI
-
-```bash
-netrust search dune
-netrust info dune-2021
-netrust episodes dune-prophecy-2024 --season 1
-netrust play dune-2021 --probe          # walks the whole chain, prints segment sizes
-netrust play dune-2021 --quality 720p
-netrust whoami
-netrust refresh                         # rotate the 15-minute token
-netrust watchlist | favourite | history
-netrust serve --port 8088
-```
+![netRust home](docs/ui-home.png)
 
 ## Features
 
-![katalog](docs/ui-hyprland.png)
-![player](docs/ui-hyprland-player.png)
+- **Home** — featured hero plus rails for Trending, Recommended, New movies and
+  Series to binge.
+- **Movies / Series** — the whole catalog (7,800+ titles) with genre, year and
+  sort filters, 24 per page and windowed pagination.
+- **Search** — instant search across movies and series.
+- **Detail sheet** — backdrop, poster, rating, genres, seasons and episodes.
+- **Player inside the window** — HLS via hls.js with subtitles, quality reported
+  from the source, and progress saved every 5 seconds.
+- **Continue watching** — local history with resume positions.
+- **Account panel** — plan, coins, watchlist and favourite counters, email state,
+  sign in and sign out.
+- **mpv button** — hand the stream to mpv if you prefer a separate window.
 
-- Trending grid + live search (350 ms debounce), Semua / Film / Serial filters
-- Movie & series detail: poster, backdrop, genres, rating, episodes per season
-- **Tonton** / **Lanjut 0:53** — resume from the last position
-- **Player inside the window**: hls.js against the local `/hls/` proxy,
-  quality picker, CC toggle, progress posted back every 5 s
-- **mpv** button for a separate window with full hardware decode
-- **Watchlist** and **Favourites** live on the account, toggled from the sheet
-- **Lanjut Tonton** row built from local history
-- Login modal when there is no session
-- Deep link: `127.0.0.1:8088/?play=dune-2021` opens straight into the player
+| Browse with filters | Account panel |
+|---|---|
+| ![browse](docs/ui-browse.png) | ![account](docs/ui-account.png) |
+
+## Requirements
+
+| What | Why |
+|---|---|
+| `cargo` (rustup) | build the binary |
+| `gtk3`, `webkit2gtk-4.1` | the window and the embedded webview |
+| `gst-plugins-good`, `gst-plugins-bad`, `gst-libav` | decode H.264/AAC in the webview |
+| `mpv` (optional) | only for the **mpv** button |
+| an IDLIX account (the free one is enough) | playback needs a signed-in session |
+
+Install the system packages once:
+
+```bash
+# Arch / Omarchy / Manjaro
+sudo pacman -S --needed gtk3 webkit2gtk-4.1 gst-plugins-good gst-plugins-bad gst-libav mpv
+
+# Debian / Ubuntu
+sudo apt install build-essential pkg-config libgtk-3-dev libwebkit2gtk-4.1-dev \
+  gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav mpv
+
+# Fedora
+sudo dnf install gcc pkgconf-pkg-config gtk3-devel webkit2gtk4.1-devel \
+  gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-libav mpv
+```
+
+No Rust yet? One line:
+
+```bash
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+```
+
+## Install
+
+```bash
+git clone https://github.com/al1prahman/netrust.git
+cd netrust
+./install.sh
+```
+
+`install.sh` builds the release binary, copies it to `~/.local/bin`, drops
+`ui.html` and the assets into `~/.local/share/netrust`, and adds the menu entry.
+Nothing needs root.
+
+Then launch it:
+
+```bash
+netrust-desktop
+```
+
+or pick **netRust** from your application menu.
+
+## Sign in
+
+Open the app and click the account chip in the top-right corner. Use your normal
+IDLIX email (or username) and password. The session is stored in
+`~/.config/netrust/session.json` with `0600` permissions — the same file the CLI
+uses, so signing in once covers both.
+
+You can browse, search and read details without an account. Playback cannot:
+the site's gate asks for a Cloudflare Turnstile token, and a token solved outside
+the site's own page is rejected. Signing in skips the captcha entirely and gives
+you 1080p.
+
+## CLI
+
+The same binary ships a command line for scripting and debugging:
+
+```bash
+netrust whoami                     # account, plan, coins
+netrust search dune                # search the catalog
+netrust info dune-2021             # detail payload
+netrust episodes dune-prophecy-2024 --season 1
+netrust play dune-2021             # resolve the stream and print the playlist
+netrust play dune-2021 --probe     # stop after the gate, print what it returned
+netrust play dune-2021 --quality 720p
+netrust watchlist | favourite | history
+netrust serve --port 8088          # run the local server without the window
+```
+
+`netrust serve` is handy on a headless box: it prints a URL you can open in any
+browser on the same machine. Deep link: `127.0.0.1:8088/?play=dune-2021` opens
+straight into the player.
+
+## Troubleshooting
+
+**The window opens but the video area stays black.**
+The webview is missing H.264 decoders. Install `gst-plugins-good`,
+`gst-plugins-bad` and `gst-libav` (see Requirements), then restart the app.
+
+**The window is blank on Wayland.**
+Try `WEBKIT_DISABLE_COMPOSITING_MODE=1 netrust-desktop`. On Hyprland and sway
+that is usually enough.
+
+**`ui.html not found`.**
+The binary looks for the UI next to itself, in the current directory, then in
+`~/.local/share/netrust`. Set `NETRUST_HOME=/path/to/repo` to point it somewhere
+else.
+
+**"Playback verification required" on play.**
+You are not signed in. Use the account chip.
+
+**A specific title fails with `variant [404]`.**
+The CDN served a playlist with an unusual path. Open an issue with the title
+slug — the resolver handles absolute, root-relative and plain relative entries,
+and a new shape is a small fix.
 
 ## How it works
 
-1. The webview only ever talks to `127.0.0.1:8088`. The Rust server calls
-   `api.idlixku.com` with a Chrome UA, so Cloudflare never sees a browser.
-2. Playback: `play-info` → `claim` (waits the 15 s preroll gate) → `redeem` →
-   signed HLS master. The server re-serves the playlist as `/hls/seg/<n>` and
-   re-signs each segment, because the token lives an hour and a film runs 2.5.
-3. Progress: the web player posts `time-pos` to `/api/progress`; mpv mode polls
-   its IPC socket instead. Both land in `~/.cache/netrust/history.json`, which
-   is what "Lanjut Tonton" and `resume` read.
+```
+src/api.rs          HTTP client: cookie session, browser UA, refresh on 401
+src/playback.rs     gate -> claim -> redeem, signed playlist, token renewal
+src/server.rs       local server: /api/*, /hls/*, /img, /assets, ui.html
+src/history.rs      local watch history
+src/turnstile.rs    optional client for a local Turnstile solver
+src/main.rs         GTK3 + WebKitGTK window, server on a background thread
+src/bin/netrust.rs  CLI
+ui.html             single-page UI
+```
 
-## Library endpoints (probed, used by UI and CLI)
+The window starts a small HTTP server on `127.0.0.1` and points the webview at
+it. That server owns the session, resolves the stream, proxies the HLS playlist
+and segments, and rewrites the playlist so the player only ever talks to
+localhost. If the port is already taken, the window attaches to the running
+instance instead of starting a second one.
 
-| Aksi | Request |
-|---|---|
-| profil + semua id | `GET /api/auth/me` → `watchlistIds`, `favouriteIds`, `visitedProgress` |
-| watchlist user | `GET /api/users/{username}/watchlist?page=1` |
-| favorit user | `GET /api/users/{username}/favourites` |
-| tambah watchlist | `POST /api/watchlist` body `{"movieId": uuid}` atau `{"tvSeriesId": uuid}` |
-| hapus watchlist | `DELETE /api/watchlist` body sama |
-| toggle favorit | `POST` / `DELETE /api/watchlist/favourite` body sama |
+Playback chain: `play-info` → `claim` (waits the server-side preroll) → `redeem`
+→ signed HLS master. The token lives an hour and a film runs longer, so each
+segment is re-signed on the way through `/hls/seg/<n>`. Progress is posted to
+`/api/progress` every 5 seconds and lands in `~/.cache/netrust/history.json`,
+which is what **Continue watching** reads.
 
-Semua butuh cookie + UA browser; UA `IDLIX-Android` kena `403 APP_SUBSCRIBER_REQUIRED`.
+`API.md` documents the upstream endpoints and the full chain.
 
-## Tanpa akun?
+## Notes
 
-Katalog, pencarian, dan detail jalan tanpa login. Playback tidak.
-
-Server memang punya tier `guest` (`play-info` → `viewerTier: "guest"`, `maxHeight: 720`,
-preroll 7 detik), tapi setelah hitungan mundur selesai `claim` menjawab
-`403 VERIFICATION_REQUIRED` dan minta token Cloudflare Turnstile
-(`verification: {siteKey: "0x4AAAAAAB4OxS-c9fV6wteq", action: "play"}`).
-
-Token dari solver lokal (`src/turnstile.rs`, Theyka/Turnstile-Solver di `:5000`)
-**ditolak** — Cloudflare memvalidasi challenge terhadap halaman yang merender
-widgetnya, dan widget yang dirender di halaman buatan solver tidak lolos.
-Di situs sendiri verifikasi itu berupa checkbox "Verifikasi bahwa Anda adalah
-manusia" di dalam player; setelah dicentang, tamu dapat 720p + iklan.
-
-Jadi pilihannya: login akun gratis (1080p, tanpa captcha) atau tonton di browser
-sebagai tamu (720p, centang captcha). `netRust` tidak bisa mencentang captcha
-untukmu, dan tidak berpura-pura bisa — `/api/play` tanpa sesi mengembalikan
-pesan itu apa adanya.
-
-## Verified
-
-- `search` / `info` / `episodes` / `whoami` / `watchlist` against the live API
-- chain: `play-info` → `claim` → `pentos` → `redeem` → master → segments
-  (`1080p`, 4663 segments, token 3598 s, `seg/0` 49444 b, `seg/100` 1134204 b)
-- server: `/api/play` 17.9 s, `/hls/master.m3u8`, `/hls/seg/<n>` with Range,
-  `/hls/sub.vtt` (ASS tags stripped), `/img`, `/assets`
-- window: `netrust-desktop` owns port 8088 itself, catalog renders, and the
-  in-window player decodes a real frame at `0:02:04 / 2:35:27`
-
-## Batasan yang jujur
-
-- The 15 s preroll is server-side (`unlockAt`) — waited out, not bypassed.
-- Free tier = 1080p max, one stream. If the service closes the browser-UA path,
-  this stops working until it is re-reversed.
-- "Lanjut Tonton" is local history, not the account's `visitedProgress`, because
-  no watch-history route is exposed to clients.
+- Unofficial, unaffiliated with IDLIX. You need your own account.
+- Free tier is 1080p, one stream. If the service closes the browser-UA path this
+  stops working until it is re-reversed.
+- Continue watching is local history, not the account's `visitedProgress`,
+  because no watch-history route is exposed to clients.
 - Not built yet: subtitle language picker, offline download, watch party, cast.
-- Unofficial client. Your account, your responsibility — nothing is hosted, and
-  no credentials ship with the repo.
+- MIT licensed — see `LICENSE`.

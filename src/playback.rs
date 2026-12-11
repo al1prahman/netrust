@@ -227,7 +227,7 @@ impl Session {
                     tried_solver = true;
                     if let Some((sitekey, action)) = self.verification.clone() {
                         if std::env::var_os("NETRUST_DEBUG").is_some() {
-                            eprintln!("verifikasi: coba solver {sitekey} ({action})");
+                            eprintln!("verification: trying the solver {sitekey} ({action})");
                         }
                         // a flaky solver must not hide the real explanation
                         match crate::turnstile::solve(&self.page_url(), &sitekey, &action) {
@@ -244,9 +244,9 @@ impl Session {
                     }
                 }
                 return Err(
-                    "mode tamu: server minta verifikasi Turnstile yang cuma lolos kalau \
-                     diselesaikan di halaman situs. Login gratis (1080p) atau tonton lewat \
-                     browser (720p)."
+                    "guest mode: the server wants a Turnstile token that only passes when \
+                     it is solved on the site's own page. Sign in with a free account \
+                     (1080p) or watch in a browser (720p)."
                         .to_string(),
                 );
             }

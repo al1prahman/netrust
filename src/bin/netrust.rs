@@ -193,7 +193,7 @@ fn cmd_list(kind: &str) -> ExitCode {
 fn cmd_history() -> ExitCode {
     let items = history::load();
     if items.is_empty() {
-        println!("history kosong — putar sesuatu dulu");
+        println!("history is empty — play something first");
         return ExitCode::SUCCESS;
     }
     for item in items {
@@ -233,7 +233,7 @@ fn cmd_play(args: &[String]) -> ExitCode {
     let mut session = match playback::Session::open(slug, season, episode, quality.as_deref()) {
         Ok(s) => s,
         Err(e) => {
-            println!("gagal: {e}");
+            println!("failed: {e}");
             return ExitCode::FAILURE;
         }
     };
@@ -263,13 +263,13 @@ fn cmd_serve(args: &[String]) -> ExitCode {
         .and_then(|v| v.parse().ok())
         .unwrap_or(8088u16);
     let Some(root) = server::find_root() else {
-        println!("ui.html tidak ditemukan — set NETRUST_HOME ke folder repo");
+        println!("ui.html not found — point NETRUST_HOME at the repo folder");
         return ExitCode::FAILURE;
     };
     match server::serve(root, port) {
         Ok((bound, _app)) => {
             println!("ui       : http://127.0.0.1:{bound}/");
-            println!("account  : {}", if api::username().is_empty() { "(belum login)".into() } else { format!("@{}", api::username()) });
+            println!("account  : {}", if api::username().is_empty() { "(not signed in)".into() } else { format!("@{}", api::username()) });
             loop {
                 std::thread::sleep(std::time::Duration::from_secs(3600));
             }

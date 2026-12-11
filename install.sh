@@ -12,13 +12,13 @@ mkdir -p "$BIN_DIR" "$APPS" "$ICONS"
 
 # --- build -------------------------------------------------------------------
 if [ -x "${HERE}/target/release/netrust-desktop" ] && [ "${1:-}" != "--rebuild" ]; then
-  echo "binary: sudah ada (pakai --rebuild untuk kompilasi ulang)"
+  echo "build: binary already present (pass --rebuild to compile again)"
 else
   if command -v cargo >/dev/null; then
-    echo "build: cargo build --release (pertama kali ~3 menit)"
+    echo "build: cargo build --release (about 3 minutes the first time)"
     ( cd "${HERE}" && cargo build --release )
   else
-    echo "cargo tidak ada — install rustup dulu" >&2
+    echo "cargo not found — install rustup first: https://rustup.rs" >&2
     exit 1
   fi
 fi
@@ -51,5 +51,9 @@ echo "  ${BIN_DIR}/netrust           (cli)"
 echo "  ${APPS}/netrust.desktop"
 echo "  ${ICONS}/netrust.svg"
 echo
-echo "codec webview (sekali saja, butuh sudo):"
-echo "  sudo pacman -S --needed gst-plugins-good gst-plugins-bad gst-libav"
+echo "make sure ${BIN_DIR} is on your PATH, then run: netrust-desktop"
+echo
+echo "if the window stays black the webview is missing H.264 decoders (needs sudo):"
+echo "  Arch   : sudo pacman -S --needed gst-plugins-good gst-plugins-bad gst-libav"
+echo "  Debian : sudo apt install gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav"
+echo "  Fedora : sudo dnf install gstreamer1-plugins-good gstreamer1-plugins-bad-free gstreamer1-libav"

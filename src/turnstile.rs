@@ -59,7 +59,7 @@ pub fn solve(page_url: &str, sitekey: &str, action: &str) -> Result<String, Stri
     let task = body
         .get("task_id")
         .and_then(|v| v.as_str())
-        .ok_or_else(|| format!("solver tidak memberi task_id: {body}"))?
+        .ok_or_else(|| format!("solver returned no task_id: {body}"))?
         .to_string();
 
     let deadline = now() + 150.0;
@@ -69,7 +69,7 @@ pub fn solve(page_url: &str, sitekey: &str, action: &str) -> Result<String, Stri
         let value = body.get("value").and_then(|v| v.as_str()).unwrap_or("");
         match value {
             "" | "CAPTCHA_NOT_READY" => continue,
-            "CAPTCHA_FAIL" => return Err("solver gagal menyelesaikan Turnstile".into()),
+            "CAPTCHA_FAIL" => return Err("solver could not finish the Turnstile challenge".into()),
             token => return Ok(token.to_string()),
         }
     }

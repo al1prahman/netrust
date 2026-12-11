@@ -51,9 +51,9 @@
   .hero .bg{position:absolute;inset:0;background-size:cover;background-position:center 22%;
     transform:scale(1.02)}
   .hero .veil{position:absolute;inset:0;background:
-    linear-gradient(90deg,#0a0b0e 8%,rgba(10,11,14,.82) 42%,rgba(10,11,14,.15) 78%),
-    linear-gradient(0deg,#0a0b0e 2%,rgba(10,11,14,0) 55%)}
-  .hero .inner{position:relative;padding:0 26px 34px;max-width:640px}
+    linear-gradient(90deg,#0a0b0e 2%,rgba(10,11,14,.74) 38%,rgba(10,11,14,.04) 76%),
+    linear-gradient(0deg,#0a0b0e 1%,rgba(10,11,14,0) 48%)}
+  .hero .inner{position:relative;padding:0 26px 34px;max-width:760px}
   .hero .eyebrow{display:flex;align-items:center;gap:8px;color:var(--accent2);font-size:12px;
     font-weight:800;letter-spacing:1.6px;text-transform:uppercase;margin-bottom:10px}
   .hero h1{margin:0 0 10px;font-size:clamp(28px,4.2vw,52px);line-height:1.05;letter-spacing:-1px}
@@ -88,7 +88,7 @@
     font-weight:800;background:rgba(10,11,14,.82);border:1px solid rgba(255,255,255,.14)}
   .card .bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.18)}
   .card .bar i{display:block;height:100%;background:var(--accent)}
-  .card .t{margin-top:7px;font-size:13px;font-weight:600;line-height:1.3;
+  .card .t{margin-top:7px;font-size:13px;font-weight:600;line-height:1.3;min-height:2.6em;
     display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .card .s{margin-top:2px;color:var(--dim);font-size:11.5px;display:flex;gap:6px}
 
@@ -434,7 +434,7 @@ async function loadHome() {
       if (hero.quality) bits.push(`<span class="pill">${esc(hero.quality)}</span>`);
       if (hero.runtime) bits.push(`<span>${hero.runtime} min</span>`);
       bits.push(`<span class="pill">${isSeries(hero) ? "Series" : "Movie"}</span>`);
-      $("heroMeta").innerHTML = bits.join("");
+      $("heroMeta").innerHTML = bits.join("<span style=\"color:#3a3f4d\">·</span>");
       $("heroOverview").textContent = hero.overview || "";
       $("heroPlay").onclick = () => openDetail(hero.slug, hero).then(() => play());
       $("heroInfo").onclick = () => openDetail(hero.slug, hero);

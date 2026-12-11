@@ -391,7 +391,7 @@ fn track_mpv(app: &App, mut entry: Value) {
 
 fn do_login(identifier: &str, password: &str) -> Value {
     if identifier.is_empty() || password.is_empty() {
-        return json!({ "ok": false, "error": "identifier dan password wajib" });
+        return json!({ "ok": false, "error": "identifier and password are required" });
     }
     let body = json!({ "identifier": identifier, "password": password });
     let (status, raw) = api::call("POST", "/api/auth/login", Some(&body), None, None, 25);

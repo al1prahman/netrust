@@ -49,9 +49,9 @@ fn main() {
                         url = format!("http://127.0.0.1:{bound}/");
                         app = Some(handle);
                     }
-                    Err(e) => eprintln!("netrust: server gagal start: {e}"),
+                    Err(e) => eprintln!("netrust: server failed to start: {e}"),
                 },
-                None => eprintln!("netrust: ui.html tidak ditemukan (set NETRUST_HOME)"),
+                None => eprintln!("netrust: ui.html not found (set NETRUST_HOME)"),
             }
         }
     }
@@ -95,7 +95,7 @@ fn main() {
     });
 
     if gtk::init().is_err() {
-        eprintln!("netrust: tidak ada display (WAYLAND_DISPLAY / DISPLAY kosong)");
+        eprintln!("netrust: no display (WAYLAND_DISPLAY / DISPLAY is empty)");
         std::process::exit(1);
     }
     gtk_app.run();
