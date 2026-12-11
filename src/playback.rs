@@ -360,19 +360,38 @@ impl Session {
 
         let (scheme, netloc, dir) = split_url(master_url);
         let base = format!("{scheme}://{netloc}{dir}");
+        // Playlist entries are either absolute URLs, root-relative paths (`/v/…`) or
+        // plain file names. Root-relative ones must join with the origin, not the dir,
+        // otherwise the path prefix is duplicated and the CDN answers 404.
+        let resolve = |line: &str| -> String {
+            if line.starts_with("http") {
+                line.to_string()
+            } else if line.starts_with('/') {
+                format!("{scheme}://{netloc}{line}")
+            } else {
+                format!("{base}{line}")
+            }
+        };
         let query = format!("?t={}", api::enc_token(&self.token));
-        let (status, media, _) = api::get_raw(&format!("{base}{}{query}", chosen.2), &[], 25);
+        let variant_url = resolve(&chosen.2);
+        let variant_url = if variant_url.contains('?') {
+            format!("{variant_url}&t={}", api::enc_token(&self.token))
+        } else {
+            format!("{variant_url}{query}")
+        };
+        let (status, media, _) = api::get_raw(&variant_url, &[], 25);
         if status != 200 {
             return Err(format!(
-                "variant [{status}] url={base}{} body={}",
-                chosen.2,
+                "variant [{status}] url={variant_url} body={}",
                 String::from_utf8_lossy(&media[..media.len().min(200)])
             ));
         }
-        self.quality = if chosen.0.is_empty() {
+        self.quality = if !chosen.0.is_empty() {
+            chosen.0.clone()
+        } else if chosen.1 > 0 {
             format!("{}kbps", chosen.1 / 1000)
         } else {
-            chosen.0.clone()
+            "auto".to_string()
         };
 
         let text = String::from_utf8_lossy(&media).to_string();
@@ -384,11 +403,7 @@ impl Session {
             if line.starts_with('#') {
                 lines.push(line.to_string());
             } else {
-                let absolute = if line.starts_with("http") {
-                    line.to_string()
-                } else {
-                    format!("{base}{line}")
-                };
+                let absolute = resolve(line);
                 let (origin, path) = split_origin(&absolute);
                 self.segments.push((origin, path));
                 lines.push(format!("/hls/seg/{}", self.segments.len() - 1));
