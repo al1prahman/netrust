@@ -176,6 +176,16 @@
     background:var(--card2);color:var(--fg);margin-bottom:10px;outline:none}
   .modal input:focus{border-color:#3a3f4d}
   .modal .err{color:var(--accent2);font-size:12.5px;min-height:1.2em;margin-bottom:8px}
+  .warn{display:flex;gap:10px;padding:12px 15px 12px 13px;border-radius:10px;margin-bottom:10px;
+    background:rgba(245,197,24,.08);border:1px solid rgba(245,197,24,.32);font-size:12.8px;
+    line-height:1.45;color:#e8e2cd}
+  .warn .ico{flex:0 0 auto;color:var(--gold);font-size:15px;line-height:1.2}
+  .warn b{color:#fff;display:block;margin-bottom:2px}
+  .warn > div:last-child{flex:1;min-width:0;overflow-wrap:anywhere}
+  .warnbtns{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .warnbtns .btn{flex:1;justify-content:center;padding:10px 12px;font-size:13px;min-width:0}
+  .signup{color:var(--muted);font-size:12.5px;text-align:center;margin-top:12px}
+  .signup button{color:var(--accent2);font-weight:700;text-decoration:underline}
   .modal .x{position:absolute;top:10px;right:12px;color:var(--muted);font-size:20px;line-height:1;padding:2px 6px}
   .modal .x:hover{color:var(--fg)}
   .profile{display:flex;gap:14px;align-items:center;margin-bottom:18px}
@@ -832,7 +842,10 @@ async function openAccount() {
         <input id="lPw" type="password" placeholder="password" autocomplete="current-password">
         <div class="err" id="lErr"></div>
         <button class="btn primary" type="submit" id="lBtn" style="width:100%;justify-content:center">Sign in</button>
-      </form>`;
+      </form>
+      <div class="signup">No account yet?
+        <button type="button" onclick="openSite('https://www.idlix.com/auth/register')">Create one on IDLIX</button> — it is free.
+      </div>`;
     return;
   }
   const u = account.user || {};
@@ -882,8 +895,39 @@ async function doLogin(ev) {
     toast(`Signed in as ${r.username || id} (${r.plan || "free"})`);
     loadHome();
   } catch (e) {
-    $("lErr").textContent = e.message;
+    $("lErr").innerHTML = loginWarning(e.message);
     $("lBtn").disabled = false;
+  }
+}
+
+/// IDLIX answers "Invalid credentials" for both an unknown account and a wrong
+/// password, so the warning has to cover both cases instead of guessing.
+function loginWarning(msg) {
+  const detail = /invalid credential/i.test(msg)
+    ? "IDLIX gives the same answer for an unknown email and a wrong password, so we cannot tell which one it was."
+    : esc(msg);
+  return `
+    <div class="warn">
+      <div class="ico">!</div>
+      <div>
+        <b>Could not sign you in.</b>
+        ${detail} If you have never signed up, create a free account on the IDLIX site first —
+        then come back here and use the same email and password.
+      </div>
+    </div>
+    <div class="warnbtns">
+      <button type="button" class="btn primary" onclick="openSite('https://www.idlix.com/auth/register')">Create an account</button>
+      <button type="button" class="btn" onclick="openSite('https://www.idlix.com/auth/forgot-password')">Forgot password</button>
+    </div>`;
+}
+
+async function openSite(url) {
+  try {
+    const r = await jpost("/api/open-url", { url });
+    if (!r.ok) throw new Error(r.error || "could not open the browser");
+    toast("Opened idlix.com in your browser");
+  } catch (e) {
+    toast("Could not open the browser: " + e.message);
   }
 }
 

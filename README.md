@@ -83,6 +83,11 @@ IDLIX email (or username) and password. The session is stored in
 `~/.config/netrust/session.json` with `0600` permissions — the same file the CLI
 uses, so signing in once covers both.
 
+No account yet? The sign-in form has a **Create an account** button that opens
+`idlix.com/auth/register` in your browser, next to a **Forgot password** link.
+IDLIX answers "Invalid credentials" for both an unknown email and a wrong
+password, so the app cannot tell you which one it was — the warning covers both.
+
 You can browse, search and read details without an account. Playback cannot:
 the site's gate asks for a Cloudflare Turnstile token, and a token solved outside
 the site's own page is rejected. Signing in skips the captcha entirely and gives

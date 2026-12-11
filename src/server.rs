@@ -389,6 +389,21 @@ fn track_mpv(app: &App, mut entry: Value) {
     }
 }
 
+/// Only IDLIX pages may be handed to the system browser.
+fn allowed_external(url: &str) -> bool {
+    let Some(rest) = url.strip_prefix("https://") else {
+        return false;
+    };
+    let host = rest
+        .split(['/', '?', '#'])
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    ["idlix.com", "idliku.com", "idlixku.com"]
+        .iter()
+        .any(|d| host == *d || host.ends_with(&format!(".{d}")))
+}
+
 fn do_login(identifier: &str, password: &str) -> Value {
     if identifier.is_empty() || password.is_empty() {
         return json!({ "ok": false, "error": "identifier and password are required" });
@@ -779,6 +794,15 @@ fn handle(app: Arc<App>, mut request: tiny_http::Request) {
         if path == "/api/logout" {
             api::logout();
             return reply_json(request, 200, &json!({ "ok": true }));
+        }
+        // Open a site page in the user's real browser — the webview must stay on the app.
+        if path == "/api/open-url" {
+            let url = text("url");
+            if !allowed_external(&url) {
+                return reply_json(request, 400, &json!({ "ok": false, "error": "url not allowed" }));
+            }
+            let opened = Command::new("xdg-open").arg(&url).spawn().is_ok();
+            return reply_json(request, 200, &json!({ "ok": opened, "url": url }));
         }
         if path == "/api/stop" {
             stop_playback(&app);
