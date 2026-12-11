@@ -433,6 +433,97 @@ fn handle(app: Arc<App>, mut request: tiny_http::Request) {
             let (status, raw) = web("/api/search/trending", false);
             return reply(request, status, raw, "application/json");
         }
+        if path == "/api/genres" {
+            let (status, raw) = web("/api/genres", false);
+            return reply(request, status, raw, "application/json");
+        }
+        // /api/browse?type=movie|series&page=&genre=&year=&sort=&q=
+        if path == "/api/browse" {
+            let q = query_param(&url, "q");
+            if !q.trim().is_empty() {
+                let (status, raw) = web(&format!("/api/search?q={}", api::enc(&q)), false);
+                return reply(request, status, raw, "application/json");
+            }
+            let kind = query_param(&url, "type");
+            let base = if kind == "series" { "/api/series" } else { "/api/movies" };
+            let page = query_param(&url, "page");
+            let mut qs = format!(
+                "?page={}&limit=24",
+                if page.is_empty() { "1".to_string() } else { page }
+            );
+            for (key, val) in [
+                ("genre", query_param(&url, "genre")),
+                ("year", query_param(&url, "year")),
+                ("sort", query_param(&url, "sort")),
+            ] {
+                if !val.is_empty() {
+                    qs.push_str(&format!("&{key}={}", api::enc(&val)));
+                }
+            }
+            let (status, raw) = web(&format!("{base}{qs}"), false);
+            return reply(request, status, raw, "application/json");
+        }
+        // /api/home — one payload for the landing page: hero + rows
+        if path == "/api/home" {
+            let picks = [
+                ("Trending now", "/api/movies?page=1&limit=18&sort=views"),
+                ("Recommended for you", "/api/movies?page=1&limit=18&sort=rating"),
+                ("New movies", "/api/movies?page=1&limit=18&sort=latest"),
+                ("Series to binge", "/api/series?page=1&limit=18&sort=views"),
+            ];
+            let mut rows: Vec<Value> = Vec::new();
+            for (title, route) in picks {
+                let (status, payload) = web_json(route, false);
+                if status != 200 {
+                    continue;
+                }
+                if let Some(items) = payload.get("data").and_then(|d| d.as_array()) {
+                    if !items.is_empty() {
+                        rows.push(json!({ "title": title, "items": items }));
+                    }
+                }
+            }
+            let hero = rows
+                .first()
+                .and_then(|r| r.get("items"))
+                .and_then(|i| i.as_array())
+                .and_then(|a| {
+                    a.iter()
+                        .find(|x| {
+                            x.get("backdropPath")
+                                .and_then(|b| b.as_str())
+                                .map(|s| !s.is_empty())
+                                .unwrap_or(false)
+                        })
+                        .cloned()
+                })
+                .unwrap_or(Value::Null);
+            return reply_json(request, 200, &json!({ "hero": hero, "rows": rows }));
+        }
+        // /api/account — profile + counters for the account panel
+        if path == "/api/account" {
+            let (status, payload) = web_json("/api/auth/me", true);
+            if status != 200 {
+                return reply_json(request, 200, &json!({ "loggedIn": false }));
+            }
+            let count = |key: &str| {
+                payload
+                    .get(key)
+                    .and_then(|v| v.as_array())
+                    .map(|a| a.len())
+                    .unwrap_or(0)
+            };
+            return reply_json(
+                request,
+                200,
+                &json!({
+                    "loggedIn": true,
+                    "user": payload.get("user").cloned().unwrap_or(Value::Null),
+                    "watchlist": count("watchlistIds"),
+                    "favourites": count("favouriteIds"),
+                }),
+            );
+        }
         if path == "/api/search" {
             let q = query_param(&url, "q");
             let (status, raw) = web(&format!("/api/search?q={}", api::enc(&q)), false);
@@ -683,6 +774,10 @@ fn handle(app: Arc<App>, mut request: tiny_http::Request) {
             }
             entry["updated"] = json!(now() as i64);
             history::upsert(entry);
+            return reply_json(request, 200, &json!({ "ok": true }));
+        }
+        if path == "/api/logout" {
+            api::logout();
             return reply_json(request, 200, &json!({ "ok": true }));
         }
         if path == "/api/stop" {

@@ -406,6 +406,12 @@ pub fn username() -> String {
         .to_string()
 }
 
+/// Drop the cookie jar and the on-disk session — the account panel's sign out.
+pub fn logout() {
+    JAR.lock().unwrap().clear();
+    let _ = fs::remove_file(session_path());
+}
+
 /// Token field names are not documented; accept the variants the payload may use.
 pub fn pick_tokens(payload: &Value) -> Value {
     fn dig<'a>(d: &'a Value, names: &[&str]) -> Option<&'a str> {
