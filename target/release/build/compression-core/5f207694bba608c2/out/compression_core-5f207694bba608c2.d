@@ -1,0 +1,10 @@
+/home/al1p/Projects/netrust/target/release/build/compression-core/5f207694bba608c2/out/compression_core-5f207694bba608c2.d: /home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/lib.rs /home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/level.rs /home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/unshared.rs /home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/util.rs
+
+/home/al1p/Projects/netrust/target/release/build/compression-core/5f207694bba608c2/out/libcompression_core-5f207694bba608c2.rlib: /home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/lib.rs /home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/level.rs /home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/unshared.rs /home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/util.rs
+
+/home/al1p/Projects/netrust/target/release/build/compression-core/5f207694bba608c2/out/libcompression_core-5f207694bba608c2.rmeta: /home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/lib.rs /home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/level.rs /home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/unshared.rs /home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/util.rs
+
+/home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/lib.rs:
+/home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/level.rs:
+/home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/unshared.rs:
+/home/al1p/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/util.rs:

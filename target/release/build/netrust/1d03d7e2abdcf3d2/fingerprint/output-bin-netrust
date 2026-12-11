@@ -1,0 +1,1 @@
+{"$message_type":"unused_extern","lint_level":"force-warn","unused_extern_names":["gtk","percent_encoding","reqwest","serde","tiny_http","webkit2gtk"]}
