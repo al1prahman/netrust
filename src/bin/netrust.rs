@@ -15,6 +15,7 @@ use serde_json::Value;
 
 use netrust::api::{self, WEB_UA};
 use netrust::history;
+use netrust::playback;
 
 fn get(path: &str, auth: Option<bool>, ua: Option<&str>) -> (u16, Vec<u8>) {
     api::call("GET", path, None, auth, ua, 25)
@@ -211,6 +212,48 @@ fn cmd_history() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn cmd_play(args: &[String]) -> ExitCode {
+    let Some(slug) = args.first() else {
+        usage();
+        return ExitCode::FAILURE;
+    };
+    let flag = |name: &str| -> Option<String> {
+        args.iter()
+            .position(|a| a == name)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
+    let season = flag("--season").and_then(|v| v.parse().ok()).unwrap_or(1);
+    let episode = flag("--episode").and_then(|v| v.parse().ok()).unwrap_or(1);
+    let quality = flag("--quality");
+    let probe = args.iter().any(|a| a == "--probe");
+
+    let started = std::time::Instant::now();
+    let mut session = match playback::Session::open(slug, season, episode, quality.as_deref()) {
+        Ok(s) => s,
+        Err(e) => {
+            println!("gagal: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    println!("content : {} [{} {}]", session.label, session.kind, session.content_id);
+    println!("session : {}", session.title);
+    println!(
+        "variant : {} | segments={} | token {:.0}s | {:.1}s",
+        session.quality,
+        session.segments.len(),
+        session.expires_at - api::now(),
+        started.elapsed().as_secs_f64()
+    );
+    if probe {
+        for index in [0usize, 100] {
+            let (status, body, _) = session.fetch_segment(index, None);
+            println!("  seg/{index}: [{status}] {}b", body.len());
+        }
+    }
+    ExitCode::SUCCESS
+}
+
 fn usage() {
     println!(
         "netrust — Linux client for IDLIX\n\n\
@@ -272,6 +315,7 @@ fn main() -> ExitCode {
         "watchlist" => cmd_list("watchlist"),
         "favourite" | "favorites" => cmd_list("favourites"),
         "history" => cmd_history(),
+        "play" => cmd_play(&args[1..]),
         _ => {
             usage();
             ExitCode::FAILURE

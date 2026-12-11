@@ -329,6 +329,38 @@ pub fn enc(value: &str) -> String {
     percent_encoding::utf8_percent_encode(value, percent_encoding::NON_ALPHANUMERIC).to_string()
 }
 
+/// Raw GET for media (playlists, segments, subtitles): no JSON headers, no
+/// cookie session — the CDN only wants the browser UA and the signed token.
+/// Returns (status, body, lowercase response headers).
+pub fn get_raw(url: &str, extra: &[(&str, &str)], timeout: u64) -> (u16, Vec<u8>, HashMap<String, String>) {
+    let mut req = CLIENT
+        .get(url)
+        .timeout(Duration::from_secs(timeout.max(5)))
+        .header("User-Agent", WEB_UA)
+        .header("Referer", "https://z3.idlixku.com/");
+    for (k, v) in extra {
+        req = req.header(*k, *v);
+    }
+    match req.send() {
+        Ok(resp) => {
+            let status = resp.status().as_u16();
+            let headers = resp
+                .headers()
+                .iter()
+                .map(|(k, v)| {
+                    (
+                        k.as_str().to_ascii_lowercase(),
+                        v.to_str().unwrap_or("").to_string(),
+                    )
+                })
+                .collect::<HashMap<_, _>>();
+            let body = resp.bytes().map(|b| b.to_vec()).unwrap_or_default();
+            (status, body, headers)
+        }
+        Err(e) => (0, format!("{e}").into_bytes(), HashMap::new()),
+    }
+}
+
 /// The redeem token travels inside `t=`; slashes must stay readable.
 pub fn enc_token(value: &str) -> String {
     value
