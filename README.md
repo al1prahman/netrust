@@ -95,6 +95,26 @@ netrust serve --port 8088
 
 Semua butuh cookie + UA browser; UA `IDLIX-Android` kena `403 APP_SUBSCRIBER_REQUIRED`.
 
+## Tanpa akun?
+
+Katalog, pencarian, dan detail jalan tanpa login. Playback tidak.
+
+Server memang punya tier `guest` (`play-info` → `viewerTier: "guest"`, `maxHeight: 720`,
+preroll 7 detik), tapi setelah hitungan mundur selesai `claim` menjawab
+`403 VERIFICATION_REQUIRED` dan minta token Cloudflare Turnstile
+(`verification: {siteKey: "0x4AAAAAAB4OxS-c9fV6wteq", action: "play"}`).
+
+Token dari solver lokal (`src/turnstile.rs`, Theyka/Turnstile-Solver di `:5000`)
+**ditolak** — Cloudflare memvalidasi challenge terhadap halaman yang merender
+widgetnya, dan widget yang dirender di halaman buatan solver tidak lolos.
+Di situs sendiri verifikasi itu berupa checkbox "Verifikasi bahwa Anda adalah
+manusia" di dalam player; setelah dicentang, tamu dapat 720p + iklan.
+
+Jadi pilihannya: login akun gratis (1080p, tanpa captcha) atau tonton di browser
+sebagai tamu (720p, centang captcha). `netRust` tidak bisa mencentang captcha
+untukmu, dan tidak berpura-pura bisa — `/api/play` tanpa sesi mengembalikan
+pesan itu apa adanya.
+
 ## Verified
 
 - `search` / `info` / `episodes` / `whoami` / `watchlist` against the live API

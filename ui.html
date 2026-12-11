@@ -127,6 +127,10 @@
   .modal input { padding: 11px 13px; border-radius: 9px; border: 1px solid var(--line);
                  background: var(--card2); color: var(--fg); font: inherit; }
   .modal .err { color: var(--accent2); font-size: 12px; min-height: 1em; }
+  .modal .x { position: absolute; top: 10px; right: 12px; background: none; border: 0;
+    color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 6px; }
+  .modal .x:hover { color: var(--fg); }
+  .modal form { position: relative; }
 </style>
 </head>
 <body>
@@ -196,7 +200,14 @@
 
 <div class="modal" id="login">
   <form onsubmit="doLogin(event)">
+    <button type="button" class="x" aria-label="Tutup"
+            onclick="document.getElementById('login').classList.remove('open')">×</button>
     <h3>Masuk ke netRust</h3>
+    <p class="hint" style="margin:-6px 0 12px">
+      Akun IDLIX gratis sudah cukup (1080p). Tanpa akun katalog tetap bisa
+      dijelajahi, tapi playback butuh login — server menolak tamu dengan
+      verifikasi Turnstile.
+    </p>
     <input id="lId" placeholder="email atau username" autocomplete="username">
     <input id="lPw" type="password" placeholder="password" autocomplete="current-password">
     <div class="err" id="lErr"></div>
@@ -495,6 +506,11 @@ let pTimer = null;
 
 async function play(mode = "web") {
   if (!current) return;
+  if (!loggedIn) {
+    toast("Tanpa akun cuma katalog: playback butuh login (gratis, 1080p)", 4200);
+    $("login").classList.add("open");
+    return;
+  }
   const btn = $("playBtn");
   const start = btn.dataset.start ? Number(btn.dataset.start) : null;
   const label = btn.textContent;
@@ -695,7 +711,8 @@ $("q").addEventListener("input", (e) => {
     history = h.data || [];
   } catch (e) { /* ignore */ }
   await loadTrending();
-  if (!loggedIn) $("login").classList.add("open");
+  // no account: browsing works, playback does not — the modal opens on demand
+  // (play button) instead of blocking the catalog on start.
 
   // deep link: /?play=<slug>[&type=series][&season=1&episode=2] jumps straight
   // into the player — handy from the desktop launcher and for testing.

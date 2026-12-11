@@ -11,9 +11,11 @@
 
 use std::collections::HashMap;
 use std::fs;
+use std::io::Write;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::process::{Command, Stdio};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -44,7 +46,12 @@ static REFRESHING: AtomicBool = AtomicBool::new(false);
 static CLIENT: LazyLock<reqwest::blocking::Client> = LazyLock::new(|| {
     reqwest::blocking::Client::builder()
         .user_agent(WEB_UA)
-        .gzip(true)
+        .gzip(false)
+        // HTTP/1.1 only: the API's bot check treats a rustls/reqwest HTTP/2
+        // handshake as non-browser and answers `claim` with 403
+        // VERIFICATION_REQUIRED, even though the identical headers over
+        // HTTP/1.1 are accepted.
+        .http1_only()
         .build()
         .expect("http client")
 });
@@ -87,22 +94,134 @@ fn jar_snapshot() -> HashMap<String, String> {
     JAR.lock().unwrap().clone()
 }
 
-/// Merge Set-Cookie headers into the jar. `deleted` / `null` clears the cookie.
-fn absorb_cookies(headers: &reqwest::header::HeaderMap) {
+/// Merge one `Set-Cookie` value into the jar. `deleted` / `null` clears it.
+fn absorb_one(text: &str) {
+    let pair = text.split(';').next().unwrap_or("").trim();
+    let Some((name, value)) = pair.split_once('=') else {
+        return;
+    };
+    let (name, value) = (name.trim(), value.trim());
     let mut jar = JAR.lock().unwrap();
+    if value.is_empty() || value.eq_ignore_ascii_case("deleted") || value.eq_ignore_ascii_case("null") {
+        jar.remove(name);
+    } else {
+        jar.insert(name.to_string(), value.to_string());
+    }
+}
+
+fn absorb_cookies(headers: &reqwest::header::HeaderMap) {
     for raw in headers.get_all(reqwest::header::SET_COOKIE).iter() {
-        let Ok(text) = raw.to_str() else { continue };
-        let pair = text.split(';').next().unwrap_or("").trim();
-        let Some((name, value)) = pair.split_once('=') else {
-            continue;
-        };
-        let (name, value) = (name.trim(), value.trim());
-        if value.is_empty() || value.eq_ignore_ascii_case("deleted") || value.eq_ignore_ascii_case("null") {
-            jar.remove(name);
-        } else {
-            jar.insert(name.to_string(), value.to_string());
+        if let Ok(text) = raw.to_str() {
+            absorb_one(text);
         }
     }
+}
+
+fn debug_request(method: &str, url: &str, headers: &[(String, String)]) {
+    if std::env::var_os("NETRUST_DEBUG").is_none() {
+        return;
+    }
+    let shown: Vec<String> = headers
+        .iter()
+        .map(|(k, v)| {
+            if k.eq_ignore_ascii_case("cookie") {
+                let cookies: Vec<String> = v
+                    .split(';')
+                    .filter_map(|c| c.split_once('='))
+                    .map(|(n, val)| format!("{}={}b", n.trim(), val.trim().len()))
+                    .collect();
+                format!("cookie[{cookies:?}]")
+            } else {
+                format!("{k}={}", &v[..v.len().min(40)])
+            }
+        })
+        .collect();
+    eprintln!("--> {method} {url} {shown:?}");
+}
+
+static TMP_SEQ: AtomicUsize = AtomicUsize::new(0);
+
+/// API calls go through curl. The service fingerprints the TLS handshake and
+/// the header casing: the byte-identical request from reqwest — rustls *or*
+/// native-tls, HTTP/1.1 *or* /2 — is answered `403 VERIFICATION_REQUIRED` on
+/// `claim`, while curl and python-urllib get 200. curl ships on every target
+/// and already looks like a client the API accepts, so it does the talking.
+/// Media (playlists, segments) still uses reqwest: the CDN does not care.
+fn curl_send(
+    method: &str,
+    url: &str,
+    headers: &[(String, String)],
+    body: Option<&[u8]>,
+    timeout: u64,
+) -> Option<(u16, Vec<u8>)> {
+    let seq = TMP_SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = std::env::temp_dir().join(format!("netrust-{}-{seq}.body", std::process::id()));
+
+    let mut cmd = Command::new("curl");
+    cmd.arg("-sS")
+        .arg("--http1.1")
+        .arg("-X")
+        .arg(method)
+        .arg("-m")
+        .arg(timeout.max(5).to_string())
+        .arg("-D")
+        .arg("-")
+        .arg("-o")
+        .arg(&tmp)
+        .arg("--compressed");
+    for (k, v) in headers {
+        cmd.arg("-H").arg(format!("{k}: {v}"));
+    }
+    if body.is_some() {
+        cmd.arg("--data-binary").arg("@-");
+    }
+    cmd.arg(url);
+    if std::env::var_os("NETRUST_DEBUG").is_some() {
+        eprintln!("curl {:?}", cmd);
+    }
+    cmd.stdin(if body.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+
+    let mut child = cmd.spawn().ok()?;
+    if let Some(bytes) = body {
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(bytes);
+        }
+    }
+    let out = child.wait_with_output().ok()?;
+    if std::env::var_os("NETRUST_DEBUG").is_some() {
+        eprintln!("curl stderr: {}", String::from_utf8_lossy(&out.stderr));
+    }
+
+    let head = String::from_utf8_lossy(&out.stdout);
+    if std::env::var_os("NETRUST_DEBUG").is_some() {
+        for line in head.lines() {
+            if line.to_ascii_lowercase().starts_with("set-cookie") {
+                eprintln!("  set-cookie: {}", &line[..line.len().min(70)]);
+            }
+        }
+    }
+    let mut status = 0u16;
+    for line in head.lines() {
+        if let Some(rest) = line.strip_prefix("HTTP/") {
+            if let Some(code) = rest.split_whitespace().nth(1) {
+                status = code.parse().unwrap_or(0);
+            }
+        } else if let Some((name, value)) = line.split_once(':') {
+            if name.eq_ignore_ascii_case("set-cookie") {
+                absorb_one(value.trim());
+            }
+        }
+    }
+    if status == 0 {
+        let err = String::from_utf8_lossy(&out.stderr);
+        let _ = fs::remove_file(&tmp);
+        return Some((0, err.into_owned().into_bytes()));
+    }
+    let bytes = fs::read(&tmp).unwrap_or_default();
+    let _ = fs::remove_file(&tmp);
+    Some((status, bytes))
 }
 
 /// One request. Status 0 means transport failure (mirrors the Python client).
@@ -113,6 +232,12 @@ fn send(
     body: Option<Vec<u8>>,
     timeout: u64,
 ) -> (u16, Vec<u8>) {
+    debug_request(method, url, &headers);
+    if let Some(result) = curl_send(method, url, &headers, body.as_deref(), timeout) {
+        return result;
+    }
+
+    // curl missing — fall back to reqwest (works for everything except claim)
     let verb = reqwest::Method::from_bytes(method.as_bytes()).unwrap_or(reqwest::Method::GET);
     let mut req = CLIENT
         .request(verb, url)
@@ -144,6 +269,7 @@ fn base_headers(ua: &str) -> Vec<(String, String)> {
         ),
         ("Origin".into(), "https://z3.idlixku.com".into()),
         ("Referer".into(), "https://z3.idlixku.com/".into()),
+        ("Connection".into(), "close".into()),
     ]
 }
 

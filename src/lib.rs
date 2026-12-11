@@ -9,5 +9,6 @@ pub mod api;
 pub mod history;
 pub mod playback;
 pub mod server;
+pub mod turnstile;
 
 pub use api::WEB_UA;

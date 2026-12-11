@@ -92,6 +92,15 @@ pub struct Session {
     pub renewal: String,
     pub progress: String,
     pub video_id: String,
+    /// no account: the server caps the stream and asks for a Turnstile token
+    pub guest: bool,
+    pub max_height: i64,
+    /// (siteKey, action) from `play-info`, needed to solve the widget
+    pub verification: Option<(String, String)>,
+    /// slug the session was opened for; the solver needs the page URL
+    slug: String,
+    season: i64,
+    episode: i64,
     /// signed master URL, kept so a quality change can re-parse
     master_url: Option<String>,
     claim: Value,
@@ -115,6 +124,12 @@ impl Session {
             renewal: String::new(),
             progress: String::new(),
             video_id: String::new(),
+            guest: false,
+            max_height: 0,
+            verification: None,
+            slug: slug.to_string(),
+            season,
+            episode,
             master_url: None,
             claim: Value::Null,
         };
@@ -133,6 +148,19 @@ impl Session {
         Ok(session)
     }
 
+    /// Page the widget must be solved on — Turnstile binds the token to the
+    /// hostname, so the solver has to render it for this exact origin.
+    fn page_url(&self) -> String {
+        if self.kind == "episode" {
+            format!(
+                "https://z3.idlixku.com/series/{}/season/{}/episode/{}",
+                self.slug, self.season, self.episode
+            )
+        } else {
+            format!("https://z3.idlixku.com/movie/{}", self.slug)
+        }
+    }
+
     fn open_gate(&mut self) -> Result<(), String> {
         let (status, raw) = api::call(
             "GET",
@@ -146,25 +174,84 @@ impl Session {
             return Err(format!("play-info [{status}] {}", String::from_utf8_lossy(&raw[..raw.len().min(200)])));
         }
         let info: Value = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+        self.guest = info.get("viewerTier").and_then(|v| v.as_str()) == Some("guest");
+        self.max_height = info.get("maxHeight").and_then(|v| v.as_i64()).unwrap_or(0);
+        self.verification = info
+            .get("verification")
+            .and_then(|v| {
+                let key = v.get("siteKey").and_then(|s| s.as_str())?;
+                let action = v.get("action").and_then(|s| s.as_str()).unwrap_or("play");
+                Some((key.to_string(), action.to_string()))
+            });
+        if std::env::var_os("NETRUST_DEBUG").is_some() {
+            eprintln!(
+                "play-info: tier={:?} max={:?} preroll={:?} verification={:?}",
+                info.get("viewerTier"),
+                info.get("maxHeight"),
+                info.pointer("/preroll/countdownSec"),
+                self.verification
+            );
+        }
         let gate = info
             .get("gateToken")
             .and_then(|v| v.as_str())
             .ok_or("play-info carried no gateToken")?
             .to_string();
 
-        let deadline = now() + 120.0;
+        let deadline = now() + 240.0;
         let mut claim: Option<Value> = None;
+        let mut token: Option<String> = None;
+        let mut tried_solver = false;
         while now() < deadline {
+            let body = match &token {
+                Some(t) => json!({ "gateToken": gate, "verificationToken": t }),
+                None => json!({ "gateToken": gate }),
+            };
             let (status, raw) = api::call(
                 "POST",
                 "/api/watch/session/claim",
-                Some(&json!({ "gateToken": gate })),
+                Some(&body),
                 None,
                 Some(WEB_UA),
                 25,
             );
+            let text = String::from_utf8_lossy(&raw).to_string();
+            if status == 403 && text.contains("VERIFICATION_REQUIRED") {
+                // Guest tier: the preroll is served, then the server wants a
+                // Cloudflare Turnstile token. A token solved off-page (local
+                // solver) is rejected — Cloudflare validates the challenge
+                // against the page that rendered it — so this only succeeds if
+                // the widget was solved on the site itself. Try the solver once,
+                // then explain instead of looping.
+                if !tried_solver && crate::turnstile::available() {
+                    tried_solver = true;
+                    if let Some((sitekey, action)) = self.verification.clone() {
+                        if std::env::var_os("NETRUST_DEBUG").is_some() {
+                            eprintln!("verifikasi: coba solver {sitekey} ({action})");
+                        }
+                        // a flaky solver must not hide the real explanation
+                        match crate::turnstile::solve(&self.page_url(), &sitekey, &action) {
+                            Ok(t) => {
+                                token = Some(t);
+                                continue;
+                            }
+                            Err(e) => {
+                                if std::env::var_os("NETRUST_DEBUG").is_some() {
+                                    eprintln!("solver: {e}");
+                                }
+                            }
+                        }
+                    }
+                }
+                return Err(
+                    "mode tamu: server minta verifikasi Turnstile yang cuma lolos kalau \
+                     diselesaikan di halaman situs. Login gratis (1080p) atau tonton lewat \
+                     browser (720p)."
+                        .to_string(),
+                );
+            }
             if status != 200 {
-                return Err(format!("claim [{status}] {}", String::from_utf8_lossy(&raw[..raw.len().min(200)])));
+                return Err(format!("claim [{status}] {}", &text[..text.len().min(200)]));
             }
             let data: Value = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
             if data.get("kind").and_then(|v| v.as_str()) != Some("pending") {
