@@ -2,7 +2,6 @@
 //! all on one origin so the bundled UI needs no CORS, and the browser never
 //! talks to Cloudflare or to the CDN directly.
 
-use std::collections::HashMap;
 use std::fs;
 use std::io::Read;
 use std::os::unix::net::UnixStream;
@@ -57,6 +56,11 @@ pub struct App {
 }
 
 impl App {
+    /// Kill the mpv child (if any) when the window goes away.
+    pub fn shutdown(&self) {
+        stop_playback(self);
+    }
+
     fn ui_file(&self) -> PathBuf {
         self.root.join("ui.html")
     }
