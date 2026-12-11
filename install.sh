@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# install.sh — build the Rust window and register netRust in the desktop menu.
+# install.sh — build netRust and register it in the desktop menu.
 # Everything lands in the user's own XDG dirs; no root needed.
 set -euo pipefail
 
@@ -8,21 +8,22 @@ BIN_DIR="${HOME}/.local/bin"
 APPS="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
 
-chmod +x "${HERE}/netrust.py" "${HERE}/netrustd.py" "${HERE}/netrust-web.py" 2>/dev/null || true
 mkdir -p "$BIN_DIR" "$APPS" "$ICONS"
 
-# --- build the native window -------------------------------------------------
-if [ -x "${HERE}/desktop/target/release/netrust-desktop" ] && [ "${1:-}" != "--rebuild" ]; then
+# --- build -------------------------------------------------------------------
+if [ -x "${HERE}/target/release/netrust-desktop" ] && [ "${1:-}" != "--rebuild" ]; then
   echo "binary: sudah ada (pakai --rebuild untuk kompilasi ulang)"
 else
   if command -v cargo >/dev/null; then
-    echo "build: cargo build --release (butuh ~2 menit pertama kali)"
-    ( cd "${HERE}/desktop" && cargo build --release )
+    echo "build: cargo build --release (pertama kali ~3 menit)"
+    ( cd "${HERE}" && cargo build --release )
   else
-    echo "cargo tidak ada — lewati build, pakai binary yang sudah ada kalau tersedia" >&2
+    echo "cargo tidak ada — install rustup dulu" >&2
+    exit 1
   fi
 fi
-install -m 755 "${HERE}/desktop/target/release/netrust-desktop" "${BIN_DIR}/netrust-desktop"
+install -m 755 "${HERE}/target/release/netrust-desktop" "${BIN_DIR}/netrust-desktop"
+install -m 755 "${HERE}/target/release/netrust" "${BIN_DIR}/netrust"
 
 # --- desktop entry -----------------------------------------------------------
 sed "s|@BIN@|${BIN_DIR}/netrust-desktop|g; s|@ICON@|${ICONS}/netrust.svg|g" \
@@ -38,7 +39,8 @@ command -v update-desktop-database >/dev/null && update-desktop-database "$APPS"
 command -v gtk-update-icon-cache >/dev/null && gtk-update-icon-cache -f -t "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" 2>/dev/null || true
 
 echo "installed:"
-echo "  ${BIN_DIR}/netrust-desktop"
+echo "  ${BIN_DIR}/netrust-desktop   (window)"
+echo "  ${BIN_DIR}/netrust           (cli)"
 echo "  ${APPS}/netrust.desktop"
 echo "  ${ICONS}/netrust.svg"
 echo

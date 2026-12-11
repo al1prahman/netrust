@@ -1,6 +1,5 @@
 # build artifacts
-desktop/target/
-desktop/Cargo.lock.bak
+/target/
 __pycache__/
 *.pyc
 

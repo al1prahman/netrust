@@ -1,91 +1,85 @@
 # netRust
 
-Native Linux client for **IDLIX** — Rust window, no browser, no Windows app.
-Catalog, search, watchlist, favourites, continue-watching, and 1080p playback with
-the player inside the app window, all on top of the API mapped in `API.md`.
+Native Linux client for **IDLIX** — one Rust binary, its own GTK window, no
+browser and no Windows app. Catalog, search, watchlist, favourites,
+continue-watching, and 1080p playback with the player inside the window, built
+on the API mapped in `API.md`.
 
 ```
-netrust.py          CLI + API client (catalog, account, watchlist, play, resume)
-netrustd.py         local HLS proxy: playlist rewritten to 127.0.0.1, token auto-renew
-netrust-web.py      local UI server (127.0.0.1:8088) + /api/* endpoints
-ui.html           single-page app: grid, search, detail, episodes, watchlist, player
-desktop/          Rust app (GTK3 + WebKitGTK): own window, no browser
-netrust.desktop     desktop entry
-install.sh        build the binary + register it in the menu (per-user, no root)
+src/api.rs        HTTP client: cookie session, browser UA, refresh-on-401
+src/playback.rs   gate -> claim -> redeem, signed playlist, token renewal
+src/server.rs     local server: /api/*, /hls/*, /img, /assets, ui.html
+src/history.rs    local watch history (Lanjut Tonton)
+src/main.rs       GTK3 + WebKitGTK window, server on a background thread
+src/bin/netrust.rs  CLI: catalog, account, library, play, serve
+ui.html           single-page UI (grid, detail, episodes, player)
+assets/           hls.js, icon
+netrust.desktop   desktop entry
+install.sh        build + install to ~/.local/bin and the menu (no root)
 API.md            endpoint map + playback chain from the reverse engineering
-docs/             screenshots
 ```
 
 ## Requirements
 
 | Butuh | Kenapa |
 |---|---|
-| `python3` (stdlib saja) | server lokal + CLI, nol dependency |
-| `cargo` + `gtk3` + `webkit2gtk-4.1` | binary window Rust |
-| `gst-plugins-good`, `gst-plugins-bad`, `gst-libav` | decode H.264/AAC di dalam webview |
-| `mpv` (opsional) | tombol **mpv** buat playback terpisah |
-| akun IDLIX (free tier cukup) | `claim` butuh sesi login — lihat catatan di bawah |
-
-## Pakai
+| `cargo` (rustup) | build the binary |
+| `gtk3`, `webkit2gtk-4.1` | the window and the webview |
+| `gst-plugins-good`, `gst-plugins-bad`, `gst-libav` | decode H.264/AAC inside the webview |
+| `mpv` (opsional) | the **mpv** button, for a separate player window |
+| akun IDLIX (free tier cukup) | `claim` needs a logged-in session |
 
 ```bash
-./install.sh                      # build binary Rust + daftarkan ke menu aplikasi
-netrust-desktop                     # window native (server Python di-spawn otomatis)
-./netrust-web.py --port 9000 --open # manual, buka di browser
+sudo pacman -S --needed gtk3 webkit2gtk-4.1 gst-plugins-good gst-plugins-bad gst-libav mpv
 ```
 
-Codec webview (sekali saja, butuh sudo) — tanpa ini video di dalam window hitam,
-tombol **mpv** tetap jalan:
+## Build & install
 
 ```bash
-sudo pacman -S --needed gst-plugins-good gst-plugins-bad gst-libav
+./install.sh            # cargo build --release + ~/.local/bin + menu entry
+netrust-desktop         # the window
+netrust serve --port 8088   # server only, if you want it in a browser
 ```
 
-CLI:
+## CLI
 
 ```bash
-./netrust.py login                          # sekali, cookie 0600 di ~/.config/netrust
-./netrust.py search dune
-./netrust.py info dune-2021
-./netrust.py episodes dune-prophecy-2024 --season 1
-./netrust.py play dune-2021 --mpv           # 1080p + subtitle id
-./netrust.py play dune-2021 --mpv --quality 720p --start 600
-./netrust.py resume                         # lanjut dari posisi terakhir
-./netrust.py watchlist                      # lihat
-./netrust.py watchlist dune-2021            # tambah
-./netrust.py watchlist dune-2021 --remove   # hapus
-./netrust.py favourite                      # lihat favorit
-./netrust.py history                        # riwayat lokal
-./netrust.py ui --open                      # UI web lokal
+netrust search dune
+netrust info dune-2021
+netrust episodes dune-prophecy-2024 --season 1
+netrust play dune-2021 --probe          # walks the whole chain, prints segment sizes
+netrust play dune-2021 --quality 720p
+netrust whoami
+netrust refresh                         # rotate the 15-minute token
+netrust watchlist | favourite | history
+netrust serve --port 8088
 ```
 
-## Fitur UI
+## Features
 
-- Grid trending + pencarian live (debounce 350 ms)
-- Filter Semua / Film / Serial
-- Detail film & series: poster, backdrop, genre, rating, daftar episode per season
-- Tombol **Tonton** / **Lanjut 0:53** (resume dari posisi terakhir)
-- **Player di dalam window**: hls.js + proxy `/hls/` same-origin, kontrol kualitas,
-  subtitle CC, progress dikirim balik tiap 5 detik
-- Tombol **mpv** kalau mau window player terpisah (hardware decode penuh)
-- **Watchlist** dan **Favorit** — tersimpan di akun, toggle langsung dari sheet
-- **Lanjut Tonton** — kartu dengan progress bar dari history lokal
-- Pilih kualitas (auto / 1080p / 720p / 360p)
-- Login dari UI (modal otomatis muncul kalau belum ada sesi)
-- Deep link: `netrust-desktop` lalu buka `127.0.0.1:8088/?play=dune-2021` langsung main
+- Trending grid + live search (350 ms debounce), Semua / Film / Serial filters
+- Movie & series detail: poster, backdrop, genres, rating, episodes per season
+- **Tonton** / **Lanjut 0:53** — resume from the last position
+- **Player inside the window**: hls.js against the local `/hls/` proxy,
+  quality picker, CC toggle, progress posted back every 5 s
+- **mpv** button for a separate window with full hardware decode
+- **Watchlist** and **Favourites** live on the account, toggled from the sheet
+- **Lanjut Tonton** row built from local history
+- Login modal when there is no session
+- Deep link: `127.0.0.1:8088/?play=dune-2021` opens straight into the player
 
-## Cara kerjanya
+## How it works
 
-1. Browser cuma ngobrol sama `127.0.0.1:8088`; server Python (stdlib, nol dependency)
-   yang nembak `api.idlixku.com` pakai UA Chrome — Cloudflare tidak pernah kena browser.
-2. Playback: `play-info` → `claim` (gerbang iklan 15 s) → `redeem` → master HLS →
-   `idlixd` menyajikan `http://127.0.0.1:<port>/master.m3u8` dan menandatangani ulang
-   tiap segmen (token cuma 1 jam, film bisa 2,5 jam).
-3. mpv dijalankan dengan `--input-ipc-server`; server polling `time-pos`/`duration`
-   tiap 8 detik dan menyimpan ke `~/.cache/netrust/history.json` → itu sumber
-   "Lanjut Tonton" dan `resume`.
+1. The webview only ever talks to `127.0.0.1:8088`. The Rust server calls
+   `api.idlixku.com` with a Chrome UA, so Cloudflare never sees a browser.
+2. Playback: `play-info` → `claim` (waits the 15 s preroll gate) → `redeem` →
+   signed HLS master. The server re-serves the playlist as `/hls/seg/<n>` and
+   re-signs each segment, because the token lives an hour and a film runs 2.5.
+3. Progress: the web player posts `time-pos` to `/api/progress`; mpv mode polls
+   its IPC socket instead. Both land in `~/.cache/netrust/history.json`, which
+   is what "Lanjut Tonton" and `resume` read.
 
-## Endpoint library (hasil probe, dipakai UI & CLI)
+## Library endpoints (probed, used by UI and CLI)
 
 | Aksi | Request |
 |---|---|
@@ -98,21 +92,23 @@ CLI:
 
 Semua butuh cookie + UA browser; UA `IDLIX-Android` kena `403 APP_SUBSCRIBER_REQUIRED`.
 
-## Yang sudah terbukti jalan
+## Verified
 
-- `search` / `info` / `episodes` / `plans` (publik, tanpa cookie)
-- chain playback: `play-info` → `claim` → `pentos` → `redeem` → master → segmen
-- mpv: `h264 1920x800 23.976 fps` + `aac 2ch` + subtitle `id`, `vaapi`/`nv12`
-- proxy: `seg/0` dan `seg/100` 200 OK, `renew()` memutar token, mpv main sampai `End of file`
-- UI: 24 kartu trending, search live, detail + episode, watchlist/favorit toggle,
-  Lanjut Tonton dengan progress bar, resume (`--start`) dari history
-- CLI: `watchlist`/`favourite`/`history`/`resume`/`ui`, tracking posisi mpv ke history
-- desktop entry tervalidasi `desktop-file-validate`, launcher reuse server yang sudah jalan
+- `search` / `info` / `episodes` / `whoami` / `watchlist` against the live API
+- chain: `play-info` → `claim` → `pentos` → `redeem` → master → segments
+  (`1080p`, 4663 segments, token 3598 s, `seg/0` 49444 b, `seg/100` 1134204 b)
+- server: `/api/play` 17.9 s, `/hls/master.m3u8`, `/hls/seg/<n>` with Range,
+  `/hls/sub.vtt` (ASS tags stripped), `/img`, `/assets`
+- window: `netrust-desktop` owns port 8088 itself, catalog renders, and the
+  in-window player decodes a real frame at `0:02:04 / 2:35:27`
 
 ## Batasan yang jujur
 
-- Gerbang preroll 15 detik itu server-side (`unlockAt`) — cuma otomatis, tidak dilewati.
-- Tier `free` = maks 1080p, 1 stream. Kalau server menutup jalur UA browser, ini mati.
-- "Lanjut Tonton" berbasis history **lokal** (bukan `visitedProgress` akun), karena
-  endpoint watch-history tidak diekspos ke client.
-- Belum ada: subtitle language picker, download offline, watch party, cast.
+- The 15 s preroll is server-side (`unlockAt`) — waited out, not bypassed.
+- Free tier = 1080p max, one stream. If the service closes the browser-UA path,
+  this stops working until it is re-reversed.
+- "Lanjut Tonton" is local history, not the account's `visitedProgress`, because
+  no watch-history route is exposed to clients.
+- Not built yet: subtitle language picker, offline download, watch party, cast.
+- Unofficial client. Your account, your responsibility — nothing is hosted, and
+  no credentials ship with the repo.
