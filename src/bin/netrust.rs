@@ -16,6 +16,7 @@ use serde_json::Value;
 use netrust::api::{self, WEB_UA};
 use netrust::history;
 use netrust::playback;
+use netrust::server;
 
 fn get(path: &str, auth: Option<bool>, ua: Option<&str>) -> (u16, Vec<u8>) {
     api::call("GET", path, None, auth, ua, 25)
@@ -254,6 +255,32 @@ fn cmd_play(args: &[String]) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn cmd_serve(args: &[String]) -> ExitCode {
+    let port = args
+        .iter()
+        .position(|a| a == "--port")
+        .and_then(|i| args.get(i + 1))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(8088u16);
+    let Some(root) = server::find_root() else {
+        println!("ui.html tidak ditemukan — set NETRUST_HOME ke folder repo");
+        return ExitCode::FAILURE;
+    };
+    match server::serve(root, port) {
+        Ok((bound, _app)) => {
+            println!("ui       : http://127.0.0.1:{bound}/");
+            println!("account  : {}", if api::username().is_empty() { "(belum login)".into() } else { format!("@{}", api::username()) });
+            loop {
+                std::thread::sleep(std::time::Duration::from_secs(3600));
+            }
+        }
+        Err(e) => {
+            println!("{e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn usage() {
     println!(
         "netrust — Linux client for IDLIX\n\n\
@@ -316,6 +343,7 @@ fn main() -> ExitCode {
         "favourite" | "favorites" => cmd_list("favourites"),
         "history" => cmd_history(),
         "play" => cmd_play(&args[1..]),
+        "serve" => cmd_serve(&args[1..]),
         _ => {
             usage();
             ExitCode::FAILURE
