@@ -1,194 +1,302 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>netRust</title>
 <style>
-  :root {
-    --bg: #0b0b0d; --card: #16161a; --card2: #1e1e24; --line: #2a2a33;
-    --fg: #f2f2f5; --dim: #9a9aa8; --accent: #e11d2e; --accent2: #ff4b5c;
+  :root{
+    --bg:#0a0b0e; --bg2:#111318; --card:#14161c; --card2:#1b1e26;
+    --line:#23262f; --fg:#f2f3f6; --muted:#8b90a0; --dim:#5d6272;
+    --accent:#e50914; --accent2:#ff4d57; --gold:#f5c518;
   }
-  * { box-sizing: border-box; }
-  ::-webkit-scrollbar { width: 10px; height: 10px; }
-  ::-webkit-scrollbar-track { background: #0b0b0d; }
-  ::-webkit-scrollbar-thumb { background: #33333d; border-radius: 6px; }
-  ::-webkit-scrollbar-thumb:hover { background: #4a4a58; }
-  body { margin: 0; background: var(--bg); color: var(--fg);
-         font: 15px/1.45 "Plus Jakarta Sans", system-ui, sans-serif; }
-  header { position: sticky; top: 0; z-index: 20; display: flex; gap: 14px;
-           align-items: center; padding: 10px 22px; background: rgba(11,11,13,.94);
-           backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
-  .logo { font-weight: 800; font-size: 19px; letter-spacing: .4px; color: var(--accent2); }
-  .logo span { color: var(--fg); }
-  input[type=search], select { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line);
-    background: var(--card); color: var(--fg); font-size: 13px; outline: none; font-family: inherit; }
-  /* WebKitGTK paints native select chrome unless appearance is cleared */
-  select { -webkit-appearance: none; appearance: none; padding-right: 28px; cursor: pointer;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%239a9aa8'/></svg>");
-    background-repeat: no-repeat; background-position: right 10px center; }
-  input[type=search] { flex: 1; max-width: 420px; font-size: 14px; }
-  input[type=search]:focus, select:focus { border-color: var(--accent); }
-  .who { margin-left: auto; color: var(--dim); font-size: 13px; white-space: nowrap; }
-  main { padding: 14px 22px 60px; }
-  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.4px;
-       color: var(--dim); margin: 4px 0 12px; font-weight: 600; }
-  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
-  .tabs button { padding: 6px 14px; font-size: 13px; font-weight: 600; border-radius: 8px; }
-  .tabs button.on { border-color: var(--accent); color: var(--accent2); background: #e11d2e14; }
-  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
-  .card { position: relative; background: var(--card); border: 1px solid var(--line);
-          border-radius: 12px; overflow: hidden; cursor: pointer;
-          transition: transform .12s, border-color .12s; display: flex; flex-direction: column; }
-  .card:hover { transform: translateY(-3px); border-color: var(--accent); }
-  .card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block;
-              background: var(--card2); border-bottom: 1px solid var(--line); }
-  .card .chip { position: absolute; top: 8px; right: 8px; background: #000c;
-                border: 1px solid var(--accent); color: var(--accent2); border-radius: 5px;
-                padding: 1px 5px; font-size: 10px; font-weight: 700; letter-spacing: .3px; }
-  .card .bar { position: absolute; left: 0; right: 0; bottom: 66px; height: 4px; background: #ffffff1f; }
-  .card .bar i { display: block; height: 100%; min-width: 3px; background: var(--accent); }
-  .card .meta { padding: 9px 10px 11px; display: flex; flex-direction: column;
-                gap: 5px; min-height: 66px; }
-  .card .t { font-size: 13px; font-weight: 600; line-height: 1.32; height: 2.64em;
-             display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
-             overflow: hidden; }
-  .card .s { margin-top: auto; font-size: 11.5px; color: #c9c9d4; display: flex; gap: 7px; }
-  /* detail */
-  .sheet { position: fixed; inset: 0; z-index: 40; display: none; overflow-y: auto;
-           background: #08080a; }
-  .sheet.open { display: block; }
-  body.locked { overflow: hidden; }
-  .hero { position: relative; min-height: 320px; padding: 40px 26px 26px;
-          display: flex; gap: 30px; align-items: flex-end;
-          background-size: cover; background-position: center 20%; }
-  .hero::after { content: ""; position: absolute; inset: 0;
-    background:
-      linear-gradient(90deg, rgba(8,8,10,.96) 0%, rgba(8,8,10,.80) 45%, rgba(8,8,10,.30) 100%),
-      linear-gradient(180deg, rgba(8,8,10,.30) 0%, rgba(8,8,10,.90) 65%, #08080a 100%); }
-  .hero > * { position: relative; z-index: 1; }
-  .hero img.poster { width: 150px; border-radius: 10px; box-shadow: 0 12px 40px #000; }
-  .hero .info { max-width: 720px; }
-  .hero h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.15; }
-  .hero .sub { color: var(--dim); font-size: 13px; margin-bottom: 12px; }
-  .hero p { color: #cfcfd8; font-size: 14px; max-height: 5.6em; overflow: hidden; }
-  .actions { display: flex; gap: 10px; margin-top: 16px; align-items: center; flex-wrap: wrap; }
-  button { font: inherit; font-weight: 700; cursor: pointer; border-radius: 9px;
-           border: 1px solid var(--line); background: var(--card2); color: var(--fg); padding: 11px 18px; }
-  button:hover { border-color: #44444f; }
-  button.primary { background: var(--accent); border-color: var(--accent); }
-  button.primary:hover { background: var(--accent2); }
-  button.on { border-color: var(--accent); color: var(--accent2); background: #e11d2e14; }
-  button:disabled { opacity: .55; cursor: progress; }
-  .close { position: absolute; top: 18px; right: 22px; z-index: 2; padding: 8px 14px; }
-  .eps { padding: 4px 26px 60px; }
-  .ep { display: flex; gap: 14px; padding: 12px; border: 1px solid var(--line);
-        border-radius: 10px; margin-bottom: 8px; cursor: pointer; background: var(--card);
-        transition: border-color .12s, background .12s; }
-  .ep:hover { border-color: var(--accent); background: var(--card2); }
-  .ep .n { color: var(--accent2); font-weight: 700; min-width: 44px; }
-  .ep .d { color: var(--dim); font-size: 12px; }
-  .ep .play { color: var(--dim); font-size: 12px; align-self: center; margin-left: auto; }
-  .ep:hover .play { color: var(--accent2); }
-  .seasons { display: flex; gap: 8px; padding: 0 26px 14px; flex-wrap: wrap; }
-  .seasons button { padding: 7px 14px; font-size: 13px; }
-  .seasons button.on { border-color: var(--accent); color: var(--accent2); }
-  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
-           background: var(--card2); border: 1px solid var(--line); border-radius: 10px;
-           padding: 12px 18px; font-size: 13px; z-index: 60; display: none; max-width: 80vw; }
-  .toast.show { display: block; }
-  .spinner { width: 15px; height: 15px; border: 2px solid #fff5; border-top-color: #fff;
-             border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
-  @keyframes spin { to { transform: rotate(360deg); } }
-  .empty { color: var(--dim); padding: 40px 0; }
-  /* player */
-  .player { position: fixed; inset: 0; z-index: 80; display: none; background: #000; }
-  .player.open { display: flex; flex-direction: column; }
-  .player video { flex: 1; width: 100%; min-height: 0; background: #000; }
-  .player .top { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: 12px;
-                 align-items: center; padding: 14px 18px; z-index: 2;
-                 background: linear-gradient(180deg, #000000cc, transparent); }
-  .player .top .t { font-weight: 700; font-size: 14px; color: #fff;
-                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .player .top .spacer { flex: 1; }
-  .player .top button { padding: 8px 14px; }
-  .player .bar2 { display: flex; gap: 10px; align-items: center; padding: 10px 18px;
-                  background: #0b0b0d; border-top: 1px solid var(--line); font-size: 12px;
-                  color: var(--dim); flex-wrap: wrap; }
-  .player .bar2 button { padding: 6px 12px; font-size: 12px; }
-  .player .bar2 .hint { margin-left: auto; }
-  /* login */
-  .modal { position: fixed; inset: 0; z-index: 70; display: none; place-items: center;
-           background: #000000cc; backdrop-filter: blur(4px); }
-  .modal.open { display: grid; }
-  .modal form { width: min(380px, 90vw); background: var(--card); border: 1px solid var(--line);
-                border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
-  .modal h3 { margin: 0 0 4px; font-size: 18px; }
-  .modal input { padding: 11px 13px; border-radius: 9px; border: 1px solid var(--line);
-                 background: var(--card2); color: var(--fg); font: inherit; }
-  .modal .err { color: var(--accent2); font-size: 12px; min-height: 1em; }
-  .modal .x { position: absolute; top: 10px; right: 12px; background: none; border: 0;
-    color: var(--muted); font-size: 20px; line-height: 1; cursor: pointer; padding: 2px 6px; }
-  .modal .x:hover { color: var(--fg); }
-  .modal form { position: relative; }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--bg);color:var(--fg);font:15px/1.5 "Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+       -webkit-font-smoothing:antialiased}
+  body.locked{overflow:hidden}
+  ::-webkit-scrollbar{width:10px;height:10px}
+  ::-webkit-scrollbar-thumb{background:#2a2d37;border-radius:6px}
+  ::-webkit-scrollbar-track{background:transparent}
+  button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+  input,select{font:inherit}
+  a{color:inherit;text-decoration:none}
+
+  /* ---------------------------------------------------------------- header */
+  header{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:18px;
+    padding:14px 26px;background:linear-gradient(180deg,#0a0b0e 55%,rgba(10,11,14,.86));
+    border-bottom:1px solid var(--line)}
+  .logo{font-size:21px;font-weight:800;letter-spacing:-.4px;white-space:nowrap}
+  .logo span{color:#fff}
+  .logo b{color:var(--accent)}
+  nav{display:flex;gap:4px}
+  nav button{padding:8px 14px;border-radius:9px;color:var(--muted);font-weight:600;font-size:14px}
+  nav button:hover{color:var(--fg);background:#16181f}
+  nav button.on{color:#fff;background:var(--accent)}
+  .spacer{flex:1}
+  .search{position:relative;width:min(340px,32vw)}
+  .search input{width:100%;padding:9px 14px 9px 36px;border-radius:10px;border:1px solid var(--line);
+    background:var(--bg2);color:var(--fg);outline:none}
+  .search input:focus{border-color:#3a3f4d}
+  .search::before{content:"⌕";position:absolute;left:12px;top:6px;color:var(--dim);font-size:17px}
+  .acct{display:flex;align-items:center;gap:9px;padding:6px 12px 6px 6px;border-radius:999px;
+    border:1px solid var(--line);background:var(--bg2);font-size:13px;font-weight:600}
+  .acct:hover{border-color:#3a3f4d}
+  .av{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,#e50914,#7a0a10);
+    display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff;text-transform:uppercase}
+
+  /* ------------------------------------------------------------------ hero */
+  .hero{position:relative;min-height:min(56vh,520px);display:flex;align-items:flex-end;
+    margin:0 0 6px;overflow:hidden}
+  .hero .bg{position:absolute;inset:0;background-size:cover;background-position:center 22%;
+    transform:scale(1.02)}
+  .hero .veil{position:absolute;inset:0;background:
+    linear-gradient(90deg,#0a0b0e 8%,rgba(10,11,14,.82) 42%,rgba(10,11,14,.15) 78%),
+    linear-gradient(0deg,#0a0b0e 2%,rgba(10,11,14,0) 55%)}
+  .hero .inner{position:relative;padding:0 26px 34px;max-width:640px}
+  .hero .eyebrow{display:flex;align-items:center;gap:8px;color:var(--accent2);font-size:12px;
+    font-weight:800;letter-spacing:1.6px;text-transform:uppercase;margin-bottom:10px}
+  .hero h1{margin:0 0 10px;font-size:clamp(28px,4.2vw,52px);line-height:1.05;letter-spacing:-1px}
+  .hero .meta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;color:var(--muted);font-size:13px;margin-bottom:12px}
+  .hero .meta .pill{padding:2px 8px;border:1px solid var(--line);border-radius:6px;font-size:11px;font-weight:700}
+  .hero .meta .star{color:var(--gold);font-weight:700}
+  .hero p{margin:0 0 18px;color:#c9ccd6;font-size:14.5px;max-width:56ch;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .hero .cta{display:flex;gap:10px;flex-wrap:wrap}
+  .btn{display:inline-flex;align-items:center;gap:8px;padding:11px 20px;border-radius:10px;
+    font-weight:700;font-size:14px;border:1px solid var(--line);background:#1b1e26}
+  .btn:hover{background:#232733}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn.primary:hover{background:#f6121d}
+
+  /* ------------------------------------------------------------------ rows */
+  main{padding:0 0 60px}
+  .rows{padding:6px 0 0}
+  .row{margin:0 0 26px}
+  .row .head{display:flex;align-items:baseline;gap:10px;padding:0 26px 10px}
+  .row .head h2{margin:0;font-size:17px;letter-spacing:-.2px}
+  .strip{display:flex;gap:12px;overflow-x:auto;padding:2px 26px 6px;scroll-behavior:smooth}
+  .strip::-webkit-scrollbar{height:0}
+
+  /* ----------------------------------------------------------------- cards */
+  .card{position:relative;flex:0 0 auto;width:150px;cursor:pointer}
+  .grid .card{width:auto}
+  .card .ph{position:relative;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:var(--card2)}
+  .card img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s}
+  .card:hover img{transform:scale(1.05)}
+  .card .chip{position:absolute;top:7px;left:7px;padding:2px 6px;border-radius:5px;font-size:10px;
+    font-weight:800;background:rgba(10,11,14,.82);border:1px solid rgba(255,255,255,.14)}
+  .card .bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(255,255,255,.18)}
+  .card .bar i{display:block;height:100%;background:var(--accent)}
+  .card .t{margin-top:7px;font-size:13px;font-weight:600;line-height:1.3;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .card .s{margin-top:2px;color:var(--dim);font-size:11.5px;display:flex;gap:6px}
+
+  /* -------------------------------------------------------------- browse UI */
+  .browse{padding:22px 26px 0}
+  .browse .title{display:flex;align-items:baseline;gap:12px;margin-bottom:16px}
+  .browse .title h2{margin:0;font-size:22px;letter-spacing:-.4px}
+  .browse .title .count{color:var(--dim);font-size:12.5px}
+  .filters{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:20px}
+  .filters select{padding:9px 32px 9px 12px;border-radius:9px;border:1px solid var(--line);
+    background:var(--bg2);color:var(--fg);appearance:none;-webkit-appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%238b90a0'/></svg>");
+    background-repeat:no-repeat;background-position:right 11px center;font-size:13.5px;font-weight:600}
+  .filters select:hover{border-color:#3a3f4d}
+  .filters .reset{color:var(--muted);font-size:13px;font-weight:600;padding:9px 4px}
+  .filters .reset:hover{color:var(--fg)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:18px 14px}
+  .pager{display:flex;align-items:center;justify-content:center;gap:6px;padding:26px 0 10px;flex-wrap:wrap}
+  .pager button{min-width:36px;height:36px;padding:0 10px;border-radius:9px;border:1px solid var(--line);
+    background:var(--bg2);font-size:13px;font-weight:700;color:var(--muted)}
+  .pager button:hover:not(:disabled){color:var(--fg);border-color:#3a3f4d}
+  .pager button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .pager button:disabled{opacity:.35;cursor:default}
+  .pager .dots{color:var(--dim);padding:0 4px}
+  .empty{padding:60px 26px;text-align:center;color:var(--dim)}
+
+  /* ---------------------------------------------------------------- sheet */
+  .sheet{position:fixed;inset:0;z-index:60;display:none;overflow-y:auto;background:rgba(6,7,9,.82);
+    backdrop-filter:blur(6px)}
+  .sheet.open{display:block}
+  .sheet .panel{max-width:960px;margin:40px auto 60px;background:var(--bg2);border:1px solid var(--line);
+    border-radius:16px;overflow:hidden;position:relative}
+  .sheet .close{position:absolute;top:12px;right:12px;z-index:3;padding:7px 12px;border-radius:9px;
+    background:rgba(10,11,14,.72);border:1px solid var(--line);font-size:13px;font-weight:600}
+  .sheet .hero2{position:relative;min-height:300px;background-size:cover;background-position:center 25%}
+  .sheet .hero2 .veil{position:absolute;inset:0;background:
+    linear-gradient(0deg,var(--bg2) 4%,rgba(17,19,24,.55) 60%,rgba(17,19,24,.2))}
+  .sheet .body{display:flex;gap:22px;padding:0 26px 26px;margin-top:-96px;position:relative}
+  .sheet .poster{width:170px;flex:0 0 auto;border-radius:12px;overflow:hidden;border:1px solid var(--line);
+    box-shadow:0 18px 40px rgba(0,0,0,.5)}
+  .sheet .poster img{width:100%;display:block}
+  .sheet .info{flex:1;min-width:0;padding-top:96px}
+  .sheet h1{margin:0 0 8px;font-size:28px;letter-spacing:-.6px}
+  .sheet .sub{color:var(--muted);font-size:13px;margin-bottom:12px}
+  .sheet .overview{color:#c9ccd6;font-size:14px;margin:0 0 18px;max-width:70ch}
+  .sheet .actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center}
+  .seasons{display:flex;gap:8px;padding:0 26px 14px;flex-wrap:wrap}
+  .seasons button{padding:7px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);
+    font-size:13px;font-weight:600;color:var(--muted)}
+  .seasons button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .eps{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;padding:0 26px 26px}
+  .ep{display:flex;gap:10px;align-items:center;padding:10px;border-radius:10px;border:1px solid var(--line);
+    background:var(--bg);cursor:pointer}
+  .ep:hover{border-color:#3a3f4d}
+  .ep .n{width:26px;flex:0 0 auto;color:var(--dim);font-weight:700;font-size:13px;text-align:center}
+  .ep .t{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+  /* --------------------------------------------------------------- player */
+  .player{position:fixed;inset:0;z-index:80;display:none;background:#000;flex-direction:column}
+  .player.open{display:flex}
+  .player .top{display:flex;align-items:center;gap:12px;padding:12px 16px;background:#08090c;
+    border-bottom:1px solid #1a1c22}
+  .player .top .t{font-size:13.5px;font-weight:600;color:#dfe2ea;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap}
+  .player .top button{padding:6px 12px;border-radius:8px;background:#1b1e26;border:1px solid #2a2d37;font-size:13px}
+  .player video{flex:1;width:100%;background:#000;min-height:0}
+  .player .bar2{display:flex;align-items:center;gap:10px;padding:10px 16px;background:#08090c;
+    border-top:1px solid #1a1c22;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+  .player .bar2 button{padding:6px 11px;border-radius:8px;background:#1b1e26;border:1px solid #2a2d37;font-size:12.5px}
+  .player .bar2 select{padding:6px 26px 6px 10px;border-radius:8px;background:#1b1e26;border:1px solid #2a2d37;
+    color:var(--fg);appearance:none;-webkit-appearance:none;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%238b90a0'/></svg>");
+    background-repeat:no-repeat;background-position:right 9px center}
+  .player .hint{color:var(--dim)}
+
+  /* --------------------------------------------------------------- modals */
+  .modal{position:fixed;inset:0;z-index:90;display:none;place-items:center;background:rgba(6,7,9,.8);
+    backdrop-filter:blur(4px);padding:20px}
+  .modal.open{display:grid}
+  .modal .card2{position:relative;width:min(420px,94vw);background:var(--card);border:1px solid var(--line);
+    border-radius:16px;padding:24px}
+  .modal h3{margin:0 0 6px;font-size:19px}
+  .modal .hint{color:var(--muted);font-size:13px;margin:0 0 16px}
+  .modal input{width:100%;padding:11px 13px;border-radius:9px;border:1px solid var(--line);
+    background:var(--card2);color:var(--fg);margin-bottom:10px;outline:none}
+  .modal input:focus{border-color:#3a3f4d}
+  .modal .err{color:var(--accent2);font-size:12.5px;min-height:1.2em;margin-bottom:8px}
+  .modal .x{position:absolute;top:10px;right:12px;color:var(--muted);font-size:20px;line-height:1;padding:2px 6px}
+  .modal .x:hover{color:var(--fg)}
+  .profile{display:flex;gap:14px;align-items:center;margin-bottom:18px}
+  .profile .big{width:54px;height:54px;border-radius:50%;background:linear-gradient(135deg,#e50914,#7a0a10);
+    display:grid;place-items:center;font-size:20px;font-weight:800;text-transform:uppercase}
+  .profile .who2{font-size:16px;font-weight:700}
+  .profile .mail{color:var(--muted);font-size:12.5px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:18px}
+  .stat{background:var(--card2);border:1px solid var(--line);border-radius:11px;padding:11px 12px}
+  .stat .k{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.8px;font-weight:700}
+  .stat .v{font-size:17px;font-weight:800;margin-top:3px}
+  .stat .v small{font-size:11px;color:var(--muted);font-weight:600}
+  .rowbtns{display:flex;gap:8px;flex-wrap:wrap}
+  .rowbtns .btn{flex:1;justify-content:center;padding:10px 12px;font-size:13px}
+
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);z-index:100;
+    padding:11px 18px;border-radius:10px;background:#1b1e26;border:1px solid var(--line);
+    font-size:13.5px;opacity:0;pointer-events:none;transition:.25s;max-width:min(560px,92vw)}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .spinner{width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,255,255,.3);
+    border-top-color:#fff;display:inline-block;animation:spin .8s linear infinite;vertical-align:-2px}
+  @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
+
 <header>
-  <div class="logo"><span>net</span>Rust</div>
-  <input id="q" type="search" placeholder="Cari film atau serial…" autocomplete="off">
-  <select id="quality" title="Kualitas">
-    <option value="">auto</option>
-    <option value="1080p">1080p</option>
-    <option value="720p">720p</option>
-    <option value="360p">360p</option>
-  </select>
-  <div class="who" id="who">—</div>
+  <div class="logo"><span>net</span><b>Rust</b></div>
+  <nav id="nav">
+    <button class="on" data-view="home">Home</button>
+    <button data-view="movie">Movies</button>
+    <button data-view="series">Series</button>
+    <button data-view="history">Continue</button>
+  </nav>
+  <div class="spacer"></div>
+  <div class="search"><input id="q" type="search" placeholder="Search movies, series…" autocomplete="off"></div>
+  <button class="acct" id="acctBtn" onclick="openAccount()">
+    <span class="av" id="av">?</span><span id="who">Sign in</span>
+  </button>
 </header>
 
 <main>
-  <div class="tabs" id="tabs">
-    <button class="on" data-view="trending">Semua</button>
-    <button data-view="movie">Film</button>
-    <button data-view="series">Serial</button>
-    <button data-view="history">Lanjut Tonton</button>
-    <button data-view="watchlist">Watchlist</button>
-    <button data-view="favourites">Favorit</button>
-  </div>
-  <h2 id="section">Trending</h2>
-  <div class="grid" id="grid"></div>
-  <div class="empty" id="empty" style="display:none">Tidak ada hasil.</div>
+  <section id="viewHome">
+    <div class="hero" id="hero" style="display:none">
+      <div class="bg" id="heroBg"></div>
+      <div class="veil"></div>
+      <div class="inner">
+        <div class="eyebrow">▶ Featured today</div>
+        <h1 id="heroTitle">—</h1>
+        <div class="meta" id="heroMeta"></div>
+        <p id="heroOverview"></p>
+        <div class="cta">
+          <button class="btn primary" id="heroPlay">▶ Play</button>
+          <button class="btn" id="heroInfo">More info</button>
+          <button class="btn" id="heroList">+ Watchlist</button>
+        </div>
+      </div>
+    </div>
+    <div class="rows" id="rows"></div>
+  </section>
+
+  <section id="viewBrowse" style="display:none">
+    <div class="browse">
+      <div class="title"><h2 id="browseTitle">Movies</h2><span class="count" id="browseCount"></span></div>
+      <div class="filters">
+        <select id="fGenre"><option value="">All genres</option></select>
+        <select id="fYear"><option value="">All years</option></select>
+        <select id="fSort">
+          <option value="latest">Latest</option>
+          <option value="rating">Top rated</option>
+          <option value="views">Most watched</option>
+        </select>
+        <button class="reset" onclick="resetFilters()">Reset</button>
+      </div>
+      <div class="grid" id="browseGrid"></div>
+      <div class="empty" id="browseEmpty" style="display:none">Nothing matches those filters.</div>
+      <div class="pager" id="pager"></div>
+    </div>
+  </section>
+
+  <section id="viewList" style="display:none">
+    <div class="browse">
+      <div class="title"><h2 id="listTitle">Results</h2><span class="count" id="listCount"></span></div>
+      <div class="grid" id="listGrid"></div>
+      <div class="empty" id="listEmpty" style="display:none">Nothing here yet.</div>
+    </div>
+  </section>
 </main>
 
 <div class="sheet" id="sheet">
-  <button class="close" onclick="closeSheet()">Tutup ✕</button>
-  <div class="hero" id="hero">
-    <img class="poster" id="dPoster" alt="">
-    <div class="info">
-      <h1 id="dTitle">—</h1>
-      <div class="sub" id="dSub"></div>
-      <p id="dOverview"></p>
-      <div class="actions">
-        <button class="primary" id="playBtn" onclick="play()">▶ Tonton</button>
-        <button id="mpvBtn" onclick="play('mpv')" title="Buka di mpv (window terpisah)">mpv</button>
-        <button id="wlBtn" onclick="toggleWatchlist()" title="Watchlist">+ Watchlist</button>
-        <button id="favBtn" onclick="toggleFavourite()" title="Favorit">♡ Favorit</button>
-        <span id="playHint" style="color:var(--dim);font-size:12px"></span>
+  <div class="panel">
+    <button class="close" onclick="closeSheet()">Close ✕</button>
+    <div class="hero2" id="dHero"><div class="veil"></div></div>
+    <div class="body">
+      <div class="poster"><img id="dPoster" alt=""></div>
+      <div class="info">
+        <h1 id="dTitle">—</h1>
+        <div class="sub" id="dSub"></div>
+        <p class="overview" id="dOverview"></p>
+        <div class="actions">
+          <button class="btn primary" id="playBtn" onclick="play()">▶ Play</button>
+          <button class="btn" id="mpvBtn" onclick="play('mpv')" title="Open in mpv (separate window)">mpv</button>
+          <button class="btn" id="wlBtn" onclick="toggleWatchlist()">+ Watchlist</button>
+          <button class="btn" id="favBtn" onclick="toggleFavourite()">♡ Favourite</button>
+          <span id="playHint" style="color:var(--dim);font-size:12px"></span>
+        </div>
       </div>
     </div>
+    <div class="seasons" id="seasons"></div>
+    <div class="eps" id="eps"></div>
   </div>
-  <div class="seasons" id="seasons"></div>
-  <div class="eps" id="eps"></div>
 </div>
 
 <div class="player" id="player">
   <div class="top">
     <div class="t" id="pTitle">—</div>
     <div class="spacer"></div>
-    <button onclick="closePlayer()">Tutup ✕</button>
+    <button onclick="closePlayer()">Close ✕</button>
   </div>
   <video id="vid" playsinline crossorigin="anonymous">
-    <track id="subTrack" kind="subtitles" srclang="id" label="Indonesia" default>
+    <track id="subTrack" kind="subtitles" srclang="id" label="Indonesian" default>
   </video>
   <div class="bar2">
     <button id="subBtn" onclick="toggleSubs()">CC: on</button>
@@ -198,21 +306,11 @@
   </div>
 </div>
 
-<div class="modal" id="login">
-  <form onsubmit="doLogin(event)">
-    <button type="button" class="x" aria-label="Tutup"
-            onclick="document.getElementById('login').classList.remove('open')">×</button>
-    <h3>Masuk ke netRust</h3>
-    <p class="hint" style="margin:-6px 0 12px">
-      Akun IDLIX gratis sudah cukup (1080p). Tanpa akun katalog tetap bisa
-      dijelajahi, tapi playback butuh login — server menolak tamu dengan
-      verifikasi Turnstile.
-    </p>
-    <input id="lId" placeholder="email atau username" autocomplete="username">
-    <input id="lPw" type="password" placeholder="password" autocomplete="current-password">
-    <div class="err" id="lErr"></div>
-    <button class="primary" type="submit" id="lBtn">Masuk</button>
-  </form>
+<div class="modal" id="account">
+  <div class="card2">
+    <button class="x" aria-label="Close" onclick="closeAccount()">×</button>
+    <div id="acctBody"></div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -220,15 +318,19 @@
 <script src="/assets/hls.light.min.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-let current = null;        // detail payload
-let history = [];          // local resume list
-let currentEp = 1;
-let currentSeason = 1;
-let view = "trending";
-let lastResults = [];
-let loggedIn = false;
+const esc = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-function toast(msg, ms = 6000) {
+let loggedIn = false;
+let account = null;
+let current = null;
+let history = [];
+let currentSeason = 1;
+let currentEp = 1;
+let browse = { type: "movie", page: 1, genre: "", year: "", sort: "latest", pages: 1 };
+let heroItem = null;
+
+function toast(msg, ms = 5000) {
   const t = $("toast");
   t.textContent = msg;
   t.classList.add("show");
@@ -241,144 +343,217 @@ async function jget(url) {
   if (!r.ok) throw new Error((await r.text()).slice(0, 160));
   return r.json();
 }
-
 async function jpost(url, body) {
   const r = await fetch(url, {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    body: JSON.stringify(body || {}),
   });
   return r.json();
 }
-
-function fmtTime(sec) {
-  if (!sec) return "";
-  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
-  return `${m}:${String(s).padStart(2, "0")}`;
-}
-
-// ------------------------------------------------------------------- cards
+const fmtTime = (s) => (!s ? "" : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`);
+const img = (p) => (p ? "/img?u=" + encodeURIComponent(p) : "");
+const isSeries = (it) => ["series", "tv_series", "tv"].includes(it.type || it.contentType);
 
 function card(item, opts = {}) {
   const el = document.createElement("div");
   el.className = "card";
-  const img = document.createElement("img");
-  img.loading = "lazy";
-  if (item.posterPath) img.src = "/img?u=" + encodeURIComponent(item.posterPath);
-  el.append(img);
+  const ph = document.createElement("div");
+  ph.className = "ph";
+  const im = document.createElement("img");
+  im.loading = "lazy";
+  im.src = img(item.posterPath);
+  im.alt = item.title || "";
+  ph.append(im);
 
   const q = (item.quality || "").toString();
   if (/^\d{3,4}p$/.test(q)) {
     const chip = document.createElement("div");
     chip.className = "chip";
     chip.textContent = q;
-    el.append(chip);
+    ph.append(chip);
   }
   if (opts.progress > 0) {
     const bar = document.createElement("div");
     bar.className = "bar";
     bar.innerHTML = `<i style="width:${Math.min(100, opts.progress * 100).toFixed(1)}%"></i>`;
-    el.append(bar);
+    ph.append(bar);
   }
+  el.append(ph);
 
-  const meta = document.createElement("div");
-  meta.className = "meta";
   const t = document.createElement("div");
   t.className = "t";
   t.textContent = item.title || item.name || "—";
   const s = document.createElement("div");
   s.className = "s";
-  const year = (item.year || item.releaseDate || item.firstAirDate || "").toString().slice(0, 4);
-  const kind = item.type || item.contentType;
-  const label = kind === "series" || kind === "tv_series" ? "serial" : "film";
-  const extra = opts.progress > 0 && item.position ? fmtTime(item.position) : label;
-  s.innerHTML = `<span>${year || ""}</span><span>${extra}</span>`;
-  meta.append(t, s);
-  el.append(meta);
-
+  const year = (item.releaseDate || item.firstAirDate || item.year || "").toString().slice(0, 4);
+  const rating = item.voteAverage ? "★ " + Number(item.voteAverage).toFixed(1) : "";
+  s.innerHTML = `<span>${esc(year)}</span><span>${esc(rating || (isSeries(item) ? "Series" : "Movie"))}</span>`;
+  el.append(t, s);
   el.onclick = () => openDetail(item.slug, item);
   return el;
 }
 
-function render(items, opts = {}) {
-  lastResults = items;
-  const grid = $("grid");
-  grid.innerHTML = "";
-  $("empty").style.display = items.length ? "none" : "block";
-  items.forEach((it) => grid.append(card(it, opts.one ? opts.one(it) : {})));
+function fillGrid(node, items, opts = {}) {
+  node.innerHTML = "";
+  items.forEach((it) => node.append(card(it, opts.one ? opts.one(it) : {})));
 }
 
-// -------------------------------------------------------------------- views
+function show(view) {
+  ["viewHome", "viewBrowse", "viewList"].forEach((id) => ($(id).style.display = "none"));
+  $(view).style.display = "";
+}
+function setNav(name) {
+  [...$("nav").children].forEach((b) => b.classList.toggle("on", b.dataset.view === name));
+}
 
-async function loadTrending() {
-  view = "trending";
-  $("section").textContent = "Trending";
-  const data = await jget("/api/trending");
-  const words = (data.trending || []).slice(0, 12);
-  const results = [];
-  for (const w of words.slice(0, 6)) {
-    try {
-      const r = await jget("/api/search?q=" + encodeURIComponent(w));
-      (r.results || []).slice(0, 4).forEach((x) => results.push(x));
-    } catch (e) { /* skip one word */ }
+$("nav").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const v = b.dataset.view;
+  if (v === "home") return loadHome();
+  if (v === "history") return loadHistory();
+  return loadBrowse(v, 1);
+});
+
+async function loadHome() {
+  show("viewHome");
+  setNav("home");
+  $("rows").innerHTML = "";
+  try {
+    const d = await jget("/api/home");
+    const hero = d.hero || null;
+    if (hero) {
+      heroItem = hero;
+      $("hero").style.display = "";
+      $("heroBg").style.backgroundImage = `url(${img(hero.backdropPath || hero.posterPath)})`;
+      $("heroTitle").textContent = hero.title || "";
+      const bits = [];
+      const year = (hero.releaseDate || "").slice(0, 4);
+      if (year) bits.push(`<span>${esc(year)}</span>`);
+      if (hero.voteAverage) bits.push(`<span class="star">★ ${Number(hero.voteAverage).toFixed(1)}</span>`);
+      if (hero.quality) bits.push(`<span class="pill">${esc(hero.quality)}</span>`);
+      if (hero.runtime) bits.push(`<span>${hero.runtime} min</span>`);
+      bits.push(`<span class="pill">${isSeries(hero) ? "Series" : "Movie"}</span>`);
+      $("heroMeta").innerHTML = bits.join("");
+      $("heroOverview").textContent = hero.overview || "";
+      $("heroPlay").onclick = () => openDetail(hero.slug, hero).then(() => play());
+      $("heroInfo").onclick = () => openDetail(hero.slug, hero);
+      $("heroList").onclick = () => openDetail(hero.slug, hero).then(() => toggleWatchlist());
+    }
+    (d.rows || []).forEach((row) => {
+      const wrap = document.createElement("div");
+      wrap.className = "row";
+      wrap.innerHTML = `<div class="head"><h2>${esc(row.title)}</h2></div>`;
+      const strip = document.createElement("div");
+      strip.className = "strip";
+      row.items.forEach((it) => strip.append(card(it)));
+      wrap.append(strip);
+      $("rows").append(wrap);
+    });
+  } catch (e) {
+    toast("Could not load the catalog: " + e.message);
   }
-  const seen = new Set();
-  render(results.filter((x) => !seen.has(x.slug) && seen.add(x.slug)));
+}
+
+async function loadBrowse(type, page) {
+  show("viewBrowse");
+  setNav(type);
+  browse.type = type;
+  browse.page = page || 1;
+  $("browseTitle").textContent = type === "series" ? "Series" : "Movies";
+  $("browseGrid").innerHTML = "";
+  $("pager").innerHTML = "";
+  const qs = new URLSearchParams({
+    type, page: String(browse.page),
+    genre: browse.genre, year: browse.year, sort: browse.sort,
+  });
+  try {
+    const d = await jget("/api/browse?" + qs.toString());
+    const items = d.data || [];
+    const pg = d.pagination || {};
+    browse.pages = pg.totalPages || 1;
+    $("browseCount").textContent = pg.total ? `${pg.total.toLocaleString()} titles` : "";
+    $("browseEmpty").style.display = items.length ? "none" : "block";
+    fillGrid($("browseGrid"), items);
+    renderPager();
+  } catch (e) {
+    toast("Browse failed: " + e.message);
+  }
+}
+
+function renderPager() {
+  const box = $("pager");
+  box.innerHTML = "";
+  const page = browse.page, pages = browse.pages;
+  if (pages <= 1) return;
+  const mk = (label, target, opts = {}) => {
+    const b = document.createElement("button");
+    b.textContent = label;
+    if (opts.on) b.classList.add("on");
+    if (opts.disabled) b.disabled = true;
+    b.onclick = () => { if (!opts.disabled && target !== page) loadBrowse(browse.type, target); };
+    box.append(b);
+  };
+  mk("‹", page - 1, { disabled: page <= 1 });
+  const nums = [1];
+  for (let n = page - 2; n <= page + 2; n++) if (n > 1 && n < pages) nums.push(n);
+  if (pages > 1) nums.push(pages);
+  const uniq = [...new Set(nums)].sort((a, b) => a - b);
+  let prev = 0;
+  uniq.forEach((n) => {
+    if (prev && n - prev > 1) {
+      const d = document.createElement("span");
+      d.className = "dots";
+      d.textContent = "…";
+      box.append(d);
+    }
+    mk(String(n), n, { on: n === page });
+    prev = n;
+  });
+  mk("›", page + 1, { disabled: page >= pages });
+}
+
+function resetFilters() {
+  browse.genre = "";
+  browse.year = "";
+  browse.sort = "latest";
+  $("fGenre").value = "";
+  $("fYear").value = "";
+  $("fSort").value = "latest";
+  loadBrowse(browse.type, 1);
 }
 
 async function loadSearch(q) {
-  view = "search";
-  $("section").textContent = `Hasil untuk “${q}”`;
-  const data = await jget("/api/search?q=" + encodeURIComponent(q));
-  render(data.results || []);
+  show("viewList");
+  setNav("");
+  $("listTitle").textContent = `Results for “${q}”`;
+  try {
+    const d = await jget("/api/search?q=" + encodeURIComponent(q));
+    const items = d.results || [];
+    $("listCount").textContent = `${items.length} found`;
+    $("listEmpty").style.display = items.length ? "none" : "block";
+    fillGrid($("listGrid"), items);
+  } catch (e) {
+    toast("Search failed: " + e.message);
+  }
 }
 
 async function loadHistory() {
-  view = "history";
-  $("section").textContent = "Lanjut Tonton";
-  const data = await jget("/api/history");
-  history = data.data || [];
-  render(history, { one: (it) => ({ progress: it.duration ? it.position / it.duration : 0 }) });
+  show("viewList");
+  setNav("history");
+  $("listTitle").textContent = "Continue watching";
+  try {
+    const d = await jget("/api/history");
+    history = d.data || [];
+    $("listCount").textContent = `${history.length} title${history.length === 1 ? "" : "s"}`;
+    $("listEmpty").style.display = history.length ? "none" : "block";
+    fillGrid($("listGrid"), history, {
+      one: (it) => ({ progress: it.duration ? it.position / it.duration : 0 }),
+    });
+  } catch (e) {
+    toast("History failed: " + e.message);
+  }
 }
-
-async function loadWatchlist() {
-  view = "watchlist";
-  $("section").textContent = "Watchlist";
-  const data = await jget("/api/watchlist");
-  if (data.error) { toast("Watchlist: " + data.error); return render([]); }
-  render(data.data || []);
-}
-
-async function loadFavourites() {
-  view = "favourites";
-  $("section").textContent = "Favorit";
-  const data = await jget("/api/favourites");
-  if (data.error) { toast("Favorit: " + data.error); return render([]); }
-  render(data.data || []);
-}
-
-function filterBy(kind) {
-  view = kind;
-  $("section").textContent = kind === "movie" ? "Film" : "Serial";
-  const items = lastResults.filter((x) => {
-    const t = x.type || x.contentType;
-    return kind === "movie" ? (t === "movie") : (t === "series" || t === "tv_series");
-  });
-  render(items);
-}
-
-$("tabs").addEventListener("click", (e) => {
-  const b = e.target.closest("button");
-  if (!b) return;
-  [...$("tabs").children].forEach((x) => x.classList.toggle("on", x === b));
-  const v = b.dataset.view;
-  if (v === "trending") return loadTrending();
-  if (v === "history") return loadHistory();
-  if (v === "watchlist") return loadWatchlist();
-  if (v === "favourites") return loadFavourites();
-  return filterBy(v);
-});
-
-// ------------------------------------------------------------------- detail
 
 async function openDetail(slug, seed) {
   try {
@@ -391,25 +566,24 @@ async function openDetail(slug, seed) {
     currentEp = 1;
 
     $("dTitle").textContent = d.title || d.name || slug;
-    $("dPoster").src = d.posterPath ? "/img?u=" + encodeURIComponent(d.posterPath) : "";
+    $("dPoster").src = img(d.posterPath);
+    $("dHero").style.backgroundImage = d.backdropPath ? `url(${img(d.backdropPath)})` : "none";
     const bits = [];
     const year = (d.releaseDate || d.firstAirDate || "").slice(0, 4);
     if (year) bits.push(year);
-    if (d.runtime) bits.push(d.runtime + " mnt");
-    if (d.numberOfSeasons) bits.push(d.numberOfSeasons + " season");
+    if (d.runtime) bits.push(d.runtime + " min");
+    if (d.numberOfSeasons) bits.push(d.numberOfSeasons + (d.numberOfSeasons > 1 ? " seasons" : " season"));
     if (d.quality) bits.push(d.quality);
     if (d.voteAverage) bits.push("★ " + Number(d.voteAverage).toFixed(1));
-    if (d.genres) bits.push(d.genres.map((g) => g.name).join(", "));
+    if (d.genres && d.genres.length) bits.push(d.genres.map((g) => g.name).join(", "));
     $("dSub").textContent = bits.join("  ·  ");
     $("dOverview").textContent = d.overview || "";
-    $("hero").style.backgroundImage = d.backdropPath
-      ? `url(/img?u=${encodeURIComponent(d.backdropPath)})` : "none";
 
     const resume = history.find((h) => h.slug === slug);
     const btn = $("playBtn");
     btn.disabled = false;
     btn.textContent = resume && resume.position > 30
-      ? `▶ Lanjut ${fmtTime(resume.position)}` : "▶ Tonton";
+      ? `▶ Resume ${fmtTime(resume.position)}` : "▶ Play";
     btn.dataset.start = resume && resume.position > 30 ? resume.position : "";
     $("playHint").textContent = "";
     $("sheet").classList.add("open");
@@ -417,42 +591,8 @@ async function openDetail(slug, seed) {
     renderSeasons(d);
     loadMembership(slug);
   } catch (e) {
-    toast("Gagal memuat detail: " + e.message);
+    toast("Could not load details: " + e.message);
   }
-}
-
-async function loadMembership(slug) {
-  try {
-    const m = await jget("/api/membership?slug=" + encodeURIComponent(slug));
-    $("wlBtn").classList.toggle("on", !!m.inWatchlist);
-    $("wlBtn").textContent = m.inWatchlist ? "✓ Watchlist" : "+ Watchlist";
-    $("favBtn").classList.toggle("on", !!m.isFavourite);
-    $("favBtn").textContent = m.isFavourite ? "♥ Favorit" : "♡ Favorit";
-  } catch (e) { /* ignore */ }
-}
-
-async function toggleWatchlist() {
-  if (!current) return;
-  const adding = !$("wlBtn").classList.contains("on");
-  const r = await jpost("/api/watchlist", {
-    slug: current.slug, type: current.type, action: adding ? "add" : "remove",
-  });
-  if (!r.ok) return toast("Watchlist gagal: " + (r.raw || r.error || r.status));
-  $("wlBtn").classList.toggle("on", adding);
-  $("wlBtn").textContent = adding ? "✓ Watchlist" : "+ Watchlist";
-  toast(adding ? "Ditambah ke watchlist" : "Dihapus dari watchlist", 2500);
-}
-
-async function toggleFavourite() {
-  if (!current) return;
-  const adding = !$("favBtn").classList.contains("on");
-  const r = await jpost("/api/favourite", {
-    slug: current.slug, type: current.type, action: adding ? "add" : "remove",
-  });
-  if (!r.ok) return toast("Favorit gagal: " + (r.raw || r.error || r.status));
-  $("favBtn").classList.toggle("on", adding);
-  $("favBtn").textContent = adding ? "♥ Favorit" : "♡ Favorit";
-  toast(adding ? "Ditambah ke favorit" : "Dihapus dari favorit", 2500);
 }
 
 function closeSheet() {
@@ -461,163 +601,171 @@ function closeSheet() {
 }
 
 function renderSeasons(d) {
-  const box = $("seasons"), eps = $("eps");
-  box.innerHTML = ""; eps.innerHTML = "";
+  const box = $("seasons");
+  box.innerHTML = "";
   const seasons = d.seasons || [];
-  if (!seasons.length) return;
-  seasons.forEach((s) => {
+  if (!seasons.length) { $("eps").innerHTML = ""; return; }
+  seasons.forEach((s, i) => {
     const b = document.createElement("button");
-    b.textContent = s.name || ("Season " + s.seasonNumber);
-    b.className = s.seasonNumber === currentSeason ? "on" : "";
-    b.onclick = () => { currentSeason = s.seasonNumber; renderSeasons(d); };
+    b.textContent = "Season " + (s.seasonNumber || i + 1);
+    b.className = i === 0 ? "on" : "";
+    b.onclick = () => {
+      [...box.children].forEach((x) => x.classList.toggle("on", x === b));
+      currentSeason = s.seasonNumber || i + 1;
+      loadSeason(d.slug, currentSeason);
+    };
     box.append(b);
   });
-  loadEpisodes(d.slug);
+  currentSeason = seasons[0].seasonNumber || 1;
+  loadSeason(d.slug, currentSeason);
 }
 
-async function loadEpisodes(slug) {
-  const eps = $("eps");
-  eps.innerHTML = "<div class='empty'>Memuat episode…</div>";
+async function loadSeason(slug, n) {
   try {
-    const data = await jget(`/api/season?slug=${encodeURIComponent(slug)}&n=${currentSeason}`);
-    const list = (data.season && data.season.episodes) || [];
-    eps.innerHTML = "";
-    list.forEach((ep) => {
-      const row = document.createElement("div");
-      row.className = "ep";
-      row.innerHTML = `<div class="n">E${String(ep.episodeNumber).padStart(2, "0")}</div>
-        <div><div>${ep.name || "Episode " + ep.episodeNumber}</div>
-        <div class="d">${(ep.airDate || "").slice(0, 10)} · ${ep.runtime || "?"} mnt</div></div>
-        <div class="play">▶ putar</div>`;
-      row.onclick = () => { currentEp = ep.episodeNumber; play(); };
-      eps.append(row);
+    const d = await jget(`/api/season?slug=${encodeURIComponent(slug)}&n=${n}`);
+    const eps = (d.season && d.season.episodes) || [];
+    const box = $("eps");
+    box.innerHTML = "";
+    eps.forEach((ep) => {
+      const el = document.createElement("div");
+      el.className = "ep";
+      el.innerHTML = `<div class="n">${ep.episodeNumber}</div><div class="t">${esc(ep.name || "Episode " + ep.episodeNumber)}</div>`;
+      el.onclick = () => {
+        currentEp = ep.episodeNumber;
+        play();
+      };
+      box.append(el);
     });
-    if (!list.length) eps.innerHTML = "<div class='empty'>Tidak ada episode.</div>";
   } catch (e) {
-    eps.innerHTML = "<div class='empty'>Gagal memuat episode.</div>";
+    toast("Episodes failed: " + e.message);
   }
 }
 
-// ------------------------------------------------------------------- player
+async function loadMembership(slug) {
+  try {
+    const m = await jget("/api/membership?slug=" + encodeURIComponent(slug));
+    $("wlBtn").textContent = m.inWatchlist ? "✓ In watchlist" : "+ Watchlist";
+    $("favBtn").textContent = m.isFavourite ? "♥ Favourite" : "♡ Favourite";
+  } catch (e) { /* ignore */ }
+}
+
+async function toggleWatchlist() {
+  if (!current) return;
+  if (!loggedIn) return needLogin();
+  const inList = $("wlBtn").textContent.includes("✓");
+  const r = await fetch("/api/watchlist", {
+    method: inList ? "DELETE" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: current.slug }),
+  }).then((x) => x.json()).catch(() => ({ ok: false }));
+  if (r.ok === false) return toast("Watchlist: " + (r.error || "failed"));
+  loadMembership(current.slug);
+  toast(inList ? "Removed from watchlist" : "Added to watchlist");
+}
+
+async function toggleFavourite() {
+  if (!current) return;
+  if (!loggedIn) return needLogin();
+  const on = $("favBtn").textContent.includes("♥");
+  const r = await fetch("/api/favourite", {
+    method: on ? "DELETE" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ slug: current.slug }),
+  }).then((x) => x.json()).catch(() => ({ ok: false }));
+  if (r.ok === false) return toast("Favourite: " + (r.error || "failed"));
+  loadMembership(current.slug);
+  toast(on ? "Removed from favourites" : "Added to favourites");
+}
 
 let hls = null;
-let pEntry = null;
-let pTimer = null;
 
 async function play(mode = "web") {
   if (!current) return;
-  if (!loggedIn) {
-    toast("Tanpa akun cuma katalog: playback butuh login (gratis, 1080p)", 4200);
-    $("login").classList.add("open");
-    return;
-  }
+  if (!loggedIn) return needLogin();
   const btn = $("playBtn");
   const start = btn.dataset.start ? Number(btn.dataset.start) : null;
   const label = btn.textContent;
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner"></span> menyiapkan…';
-  $("playHint").textContent = "gerbang iklan 15 detik + claim sesi";
+  btn.innerHTML = '<span class="spinner"></span> preparing…';
+  $("playHint").textContent = "ad gate + session claim";
   try {
     const data = await jpost("/api/play", {
-      slug: current.slug,
-      type: current.type,
-      season: currentSeason,
-      episode: currentEp,
-      quality: $("quality").value || null,
-      start,
-      mode,
+      slug: current.slug, type: current.type, season: currentSeason, episode: currentEp,
+      quality: null, start, mode,
     });
-    if (!data.ok) throw new Error(data.error || "gagal");
     btn.textContent = label;
     btn.disabled = false;
     $("playHint").textContent = "";
-    if (mode === "mpv") {
-      toast(`▶ ${data.quality} — diputar di mpv: ${data.title}`);
-    } else {
-      openPlayer(data);
-    }
-    setTimeout(loadHistory, 4000);
+    if (!data.ok) throw new Error(data.error || "failed");
+    if (mode === "mpv") { toast("Playing in mpv"); closeSheet(); return; }
+    openPlayer(data);
   } catch (e) {
     btn.textContent = label;
     btn.disabled = false;
     $("playHint").textContent = "";
-    toast("Gagal: " + e.message);
+    toast(e.message);
   }
 }
 
 function openPlayer(data) {
-  const v = $("vid");
-  $("pTitle").textContent = data.title || current.title || current.name || "";
-  $("pInfo").textContent = `${data.quality} · ${data.segments} segmen`;
-  $("pState").textContent = "";
+  $("pTitle").textContent = data.title || current.title || "";
   $("player").classList.add("open");
   document.body.classList.add("locked");
-
-  pEntry = {
-    slug: current.slug, type: current.type, season: currentSeason, episode: currentEp,
-    quality: data.quality, title: current.title || current.name,
-    posterPath: current.posterPath, backdropPath: current.backdropPath,
+  const v = $("vid");
+  if (hls) { hls.destroy(); hls = null; }
+  if (data.sub) $("subTrack").src = data.sub + "?t=" + Date.now();
+  const resumeAt = Number(data.start || 0);
+  $("pInfo").textContent = [data.quality, data.segments ? data.segments + " segments" : ""]
+    .filter(Boolean).join(" · ");
+  const tryPlay = () => {
+    v.play().catch(() => {
+      v.muted = true;
+      v.play().then(() => {
+        $("pState").textContent = "muted — click the video for sound";
+      }).catch(() => {
+        $("pState").textContent = "press play to start";
+      });
+    });
+  };
+  v.onclick = () => {
+    if (v.muted) {
+      v.muted = false;
+      $("pState").textContent = "";
+    }
   };
 
-  const track = $("subTrack");
-  if (data.sub) track.src = data.sub; else track.removeAttribute("src");
-
-  if (hls) { hls.destroy(); hls = null; }
-  const resume = Number(data.start) || 0;
-
   if (window.Hls && Hls.isSupported()) {
-    hls = new Hls({ enableWorker: true, maxBufferLength: 24, backBufferLength: 30 });
-    hls.loadSource(data.url);
+    hls = new Hls({ maxBufferLength: 30 });
+    hls.loadSource(data.url || "/hls/master.m3u8");
     hls.attachMedia(v);
     hls.on(Hls.Events.MANIFEST_PARSED, () => {
       fillLevels();
-      if (resume > 5) v.currentTime = resume;
-      v.play().catch(() => { $("pState").textContent = "tekan play untuk mulai"; });
+      if (resumeAt > 1) v.currentTime = resumeAt;
+      tryPlay();
     });
-    hls.on(Hls.Events.LEVEL_SWITCHED, () => {
-      if (hls) $("pQuality").value = String(hls.currentLevel);
+    hls.on(Hls.Events.ERROR, (_, d) => {
+      if (d.fatal) $("pState").textContent = "stream error: " + d.details;
     });
-    hls.on(Hls.Events.ERROR, (_e, d) => {
-      if (d && d.fatal) $("pState").textContent = "error: " + d.details;
-    });
-  } else if (v.canPlayType("application/vnd.apple.mpegurl")) {
-    v.src = data.url;
-    v.addEventListener("loadedmetadata", () => {
-      if (resume > 5) v.currentTime = resume;
-      v.play().catch(() => {});
-    }, { once: true });
   } else {
-    toast("Webview ini nggak support HLS — pakai tombol mpv");
+    v.src = "/hls/master.m3u8";
+    v.play().catch(() => {});
   }
-
-  v.controls = true;
-  v.onloadedmetadata = () => {
-    if (v.textTracks && v.textTracks.length) v.textTracks[0].mode = "showing";
-  };
+  $("pState").textContent = "";
   startProgress();
-
-  // WebKitGTK needs the GStreamer codec plugins to decode H.264; without them the
-  // element stays 0x0 and only the controls show. Say so instead of hanging.
-  clearTimeout(window._codecTimer);
-  window._codecTimer = setTimeout(() => {
-    if (!v.videoWidth && $("player").classList.contains("open")) {
-      $("pState").innerHTML = "codec belum ada — <b>sudo pacman -S --needed gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav</b>, atau pakai tombol mpv";
-    }
-  }, 12000);
 }
 
 function fillLevels() {
   const sel = $("pQuality");
   sel.innerHTML = "";
-  if (!hls || !hls.levels) return;
-  // the proxy already hands us one variant, so a picker only makes sense when
-  // the master really exposes several.
-  if (hls.levels.length <= 1) { sel.style.display = "none"; return; }
+  if (!hls || !hls.levels || hls.levels.length <= 1) {
+    sel.style.display = "none";
+    return;
+  }
   sel.style.display = "";
-  hls.levels.forEach((l, i) => {
+  hls.levels.forEach((lv, i) => {
     const o = document.createElement("option");
     o.value = String(i);
-    o.textContent = l.height ? `${l.height}p` : `${Math.round(l.bitrate / 1000)}kbps`;
+    o.textContent = (lv.height ? lv.height + "p" : Math.round(lv.bitrate / 1000) + "k");
     sel.append(o);
   });
   sel.value = String(hls.currentLevel);
@@ -629,112 +777,198 @@ function setLevel(v) {
 
 function toggleSubs() {
   const v = $("vid");
-  const t = v.textTracks && v.textTracks[0];
-  if (!t) return;
-  t.mode = t.mode === "showing" ? "hidden" : "showing";
-  $("subBtn").textContent = "CC: " + (t.mode === "showing" ? "on" : "off");
+  const track = v.textTracks[0];
+  if (!track) return;
+  track.mode = track.mode === "showing" ? "hidden" : "showing";
+  $("subBtn").textContent = "CC: " + (track.mode === "showing" ? "on" : "off");
 }
 
+let progressTimer = null;
 function startProgress() {
-  clearInterval(pTimer);
-  pTimer = setInterval(reportProgress, 5000);
-}
-
-async function reportProgress() {
-  const v = $("vid");
-  if (!pEntry || !v.duration || v.paused) return;
-  try {
-    await jpost("/api/progress", {
-      ...pEntry, position: v.currentTime, duration: v.duration,
-    });
-  } catch (e) { /* offline is fine */ }
+  clearInterval(progressTimer);
+  progressTimer = setInterval(() => {
+    const v = $("vid");
+    if (!v.duration || !current) return;
+    jpost("/api/progress", {
+      slug: current.slug, type: current.type, season: currentSeason, episode: currentEp,
+      position: v.currentTime, duration: v.duration,
+      title: current.title || current.name || "", posterPath: current.posterPath || "",
+    }).catch(() => {});
+  }, 5000);
 }
 
 function closePlayer() {
+  clearInterval(progressTimer);
   const v = $("vid");
-  reportProgress();
-  clearInterval(pTimer);
   v.pause();
   v.removeAttribute("src");
   v.load();
   if (hls) { hls.destroy(); hls = null; }
   $("player").classList.remove("open");
   document.body.classList.remove("locked");
-  loadHistory().then(updateResumeLabel);
+  jpost("/api/stop", {}).catch(() => {});
 }
 
-function updateResumeLabel() {
-  if (!current) return;
-  const r = history.find((h) => h.slug === current.slug);
-  const btn = $("playBtn");
-  btn.textContent = r && r.position > 30 ? `▶ Lanjut ${fmtTime(r.position)}` : "▶ Tonton";
-  btn.dataset.start = r && r.position > 30 ? r.position : "";
+function needLogin() {
+  toast("Playback needs an account (free tier is enough, 1080p)");
+  openAccount();
 }
 
-// -------------------------------------------------------------------- login
+async function openAccount() {
+  $("account").classList.add("open");
+  $("acctBody").innerHTML = '<p class="hint">Loading…</p>';
+  try {
+    account = await jget("/api/account");
+  } catch (e) {
+    account = { loggedIn: false };
+  }
+  if (!account.loggedIn) {
+    $("acctBody").innerHTML = `
+      <h3>Sign in to netRust</h3>
+      <p class="hint">A free IDLIX account is enough — 1080p, no captcha.
+        Browsing works without one, playback does not.</p>
+      <form onsubmit="doLogin(event)">
+        <input id="lId" placeholder="email or username" autocomplete="username">
+        <input id="lPw" type="password" placeholder="password" autocomplete="current-password">
+        <div class="err" id="lErr"></div>
+        <button class="btn primary" type="submit" id="lBtn" style="width:100%;justify-content:center">Sign in</button>
+      </form>`;
+    return;
+  }
+  const u = account.user || {};
+  const plan = (u.plan && (u.plan.name || u.plan.tier)) || "free";
+  const initial = (u.displayName || u.username || "?").slice(0, 1);
+  $("acctBody").innerHTML = `
+    <div class="profile">
+      <div class="big">${esc(initial)}</div>
+      <div>
+        <div class="who2">${esc(u.displayName || u.username || "—")}</div>
+        <div class="mail">${esc(u.email || "")}</div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k">Plan</div><div class="v">${esc(plan)}</div></div>
+      <div class="stat"><div class="k">Watchlist</div><div class="v">${account.watchlist}</div></div>
+      <div class="stat"><div class="k">Favourites</div><div class="v">${account.favourites}</div></div>
+    </div>
+    <div class="stats" style="grid-template-columns:1fr 1fr">
+      <div class="stat"><div class="k">Coins</div><div class="v">${u.coins != null ? u.coins : "—"}</div></div>
+      <div class="stat"><div class="k">Email</div><div class="v"><small>${u.emailVerified ? "verified" : "unverified"}</small></div></div>
+    </div>
+    <div class="rowbtns">
+      <button class="btn" onclick="closeAccount();loadHistory()">Continue watching</button>
+      <button class="btn" onclick="signOut()">Sign out</button>
+    </div>`;
+}
+
+function closeAccount() {
+  $("account").classList.remove("open");
+}
 
 async function doLogin(ev) {
   ev.preventDefault();
-  const btn = $("lBtn");
-  btn.disabled = true;
+  const id = $("lId").value.trim();
+  const pw = $("lPw").value;
+  if (!id || !pw) return;
+  $("lBtn").disabled = true;
   $("lErr").textContent = "";
-  const r = await jpost("/api/login", { identifier: $("lId").value, password: $("lPw").value });
-  btn.disabled = false;
-  if (!r.ok) {
-    $("lErr").textContent = r.captcha ? "Server minta Turnstile — login via CLI" : (r.error || "gagal");
-    return;
+  try {
+    const r = await jpost("/api/login", { identifier: id, password: pw });
+    if (!r.ok) throw new Error(r.error || "login failed");
+    loggedIn = true;
+    $("who").textContent = "@" + (r.username || id);
+    $("av").textContent = (r.username || id).slice(0, 1);
+    closeAccount();
+    toast(`Signed in as ${r.username || id} (${r.plan || "free"})`);
+    loadHome();
+  } catch (e) {
+    $("lErr").textContent = e.message;
+    $("lBtn").disabled = false;
   }
-  loggedIn = true;
-  $("login").classList.remove("open");
-  $("who").textContent = "@" + r.username;
-  toast(`Masuk sebagai ${r.username} (${r.plan || "-"})`, 3000);
-  loadHistory();
 }
 
-// --------------------------------------------------------------------- boot
+async function signOut() {
+  await fetch("/api/logout", { method: "POST" }).catch(() => {});
+  loggedIn = false;
+  account = null;
+  $("who").textContent = "Sign in";
+  $("av").textContent = "?";
+  closeAccount();
+  toast("Signed out");
+  loadHome();
+}
 
-let timer;
-$("q").addEventListener("input", (e) => {
-  clearTimeout(timer);
-  const v = e.target.value;
-  timer = setTimeout(() => (v.trim() ? loadSearch(v) : loadTrending()), 350);
-});
-
-(async function boot() {
+async function boot() {
   try {
     const st = await jget("/api/status");
     loggedIn = !!st.user;
-    $("who").textContent = st.user ? "@" + st.user : "belum login";
+    $("who").textContent = st.user ? "@" + st.user : "Sign in";
+    $("av").textContent = (st.user || "?").slice(0, 1);
+  } catch (e) { /* offline */ }
+
+  try {
+    const g = await jget("/api/genres");
+    const sel = $("fGenre");
+    (g.data || []).forEach((x) => {
+      const o = document.createElement("option");
+      o.value = x.slug;
+      o.textContent = x.name;
+      sel.append(o);
+    });
   } catch (e) { /* ignore */ }
+
+  const yearSel = $("fYear");
+  for (let y = new Date().getFullYear() + 1; y >= 1950; y--) {
+    const o = document.createElement("option");
+    o.value = String(y);
+    o.textContent = String(y);
+    yearSel.append(o);
+  }
+
+  $("fGenre").onchange = (e) => { browse.genre = e.target.value; loadBrowse(browse.type, 1); };
+  $("fYear").onchange = (e) => { browse.year = e.target.value; loadBrowse(browse.type, 1); };
+  $("fSort").onchange = (e) => { browse.sort = e.target.value; loadBrowse(browse.type, 1); };
+
+  let timer;
+  $("q").addEventListener("input", (e) => {
+    clearTimeout(timer);
+    const v = e.target.value;
+    timer = setTimeout(() => {
+      if (v.trim().length >= 2) loadSearch(v.trim());
+      else if (!v.trim()) loadHome();
+    }, 350);
+  });
+
   try {
     const h = await jget("/api/history");
     history = h.data || [];
   } catch (e) { /* ignore */ }
-  await loadTrending();
-  // no account: browsing works, playback does not — the modal opens on demand
-  // (play button) instead of blocking the catalog on start.
 
-  // deep link: /?play=<slug>[&type=series][&season=1&episode=2] jumps straight
-  // into the player — handy from the desktop launcher and for testing.
+  await loadHome();
+
   const params = new URLSearchParams(location.search);
   const auto = params.get("play");
   if (auto) {
     await openDetail(auto);
-    if (params.get("type")) {
-      const t = params.get("type");
-      if (t === "serial" || t === "series") activeType = "series";
-    }
     setTimeout(() => play(), 1200);
   }
-})();
+}
 
 setInterval(async () => {
   try {
     const st = await jget("/api/status");
-    const base = st.user ? "@" + st.user : "belum login";
-    $("who").textContent = st.playing ? `▶ ${st.quality} · ${base}` : base;
+    if (st.playing) $("who").textContent = `▶ ${st.quality} · @${st.user || "?"}`;
   } catch (e) { /* ignore */ }
 }, 8000);
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if ($("player").classList.contains("open")) return closePlayer();
+  if ($("account").classList.contains("open")) return closeAccount();
+  if ($("sheet").classList.contains("open")) return closeSheet();
+});
+
+boot();
 </script>
 </body>
 </html>
