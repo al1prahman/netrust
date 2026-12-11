@@ -1,0 +1,13 @@
+[package]
+name = "flick-desktop"
+version = "0.1.0"
+edition = "2021"
+description = "Flick — native window for a Linux IDLIX client"
+
+[dependencies]
+gtk = "0.18"
+webkit2gtk = "2.0"
+
+[profile.release]
+opt-level = 2
+strip = true

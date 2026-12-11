@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Flick
+GenericName=Movie & Series Streaming
+Comment=Native Linux client for IDLIX — catalog, watchlist, in-window player
+Exec=@BIN@
+Icon=@ICON@
+Terminal=false
+Categories=AudioVideo;Player;
+Keywords=film;movie;series;streaming;nonton;idlix;
+StartupNotify=true
+StartupWMClass=flick-desktop

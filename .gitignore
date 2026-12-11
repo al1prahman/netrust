@@ -1,0 +1,15 @@
+# build artifacts
+desktop/target/
+desktop/Cargo.lock.bak
+__pycache__/
+*.pyc
+
+# local state — never commit: contains session cookies / watch history
+session.json
+history.json
+
+# editor / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store

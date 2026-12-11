@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Flick</title>
+<style>
+  :root {
+    --bg: #0b0b0d; --card: #16161a; --card2: #1e1e24; --line: #2a2a33;
+    --fg: #f2f2f5; --dim: #9a9aa8; --accent: #e11d2e; --accent2: #ff4b5c;
+  }
+  * { box-sizing: border-box; }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: #0b0b0d; }
+  ::-webkit-scrollbar-thumb { background: #33333d; border-radius: 6px; }
+  ::-webkit-scrollbar-thumb:hover { background: #4a4a58; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 15px/1.45 "Plus Jakarta Sans", system-ui, sans-serif; }
+  header { position: sticky; top: 0; z-index: 20; display: flex; gap: 14px;
+           align-items: center; padding: 10px 22px; background: rgba(11,11,13,.94);
+           backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+  .logo { font-weight: 800; font-size: 19px; letter-spacing: .4px; color: var(--accent2); }
+  .logo span { color: var(--fg); }
+  input[type=search], select { padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--card); color: var(--fg); font-size: 13px; outline: none; font-family: inherit; }
+  /* WebKitGTK paints native select chrome unless appearance is cleared */
+  select { -webkit-appearance: none; appearance: none; padding-right: 28px; cursor: pointer;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6'><path d='M0 0l5 6 5-6z' fill='%239a9aa8'/></svg>");
+    background-repeat: no-repeat; background-position: right 10px center; }
+  input[type=search] { flex: 1; max-width: 420px; font-size: 14px; }
+  input[type=search]:focus, select:focus { border-color: var(--accent); }
+  .who { margin-left: auto; color: var(--dim); font-size: 13px; white-space: nowrap; }
+  main { padding: 14px 22px 60px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1.4px;
+       color: var(--dim); margin: 4px 0 12px; font-weight: 600; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .tabs button { padding: 6px 14px; font-size: 13px; font-weight: 600; border-radius: 8px; }
+  .tabs button.on { border-color: var(--accent); color: var(--accent2); background: #e11d2e14; }
+  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
+  .card { position: relative; background: var(--card); border: 1px solid var(--line);
+          border-radius: 12px; overflow: hidden; cursor: pointer;
+          transition: transform .12s, border-color .12s; display: flex; flex-direction: column; }
+  .card:hover { transform: translateY(-3px); border-color: var(--accent); }
+  .card img { width: 100%; aspect-ratio: 2/3; object-fit: cover; display: block;
+              background: var(--card2); border-bottom: 1px solid var(--line); }
+  .card .chip { position: absolute; top: 8px; right: 8px; background: #000c;
+                border: 1px solid var(--accent); color: var(--accent2); border-radius: 5px;
+                padding: 1px 5px; font-size: 10px; font-weight: 700; letter-spacing: .3px; }
+  .card .bar { position: absolute; left: 0; right: 0; bottom: 66px; height: 4px; background: #ffffff1f; }
+  .card .bar i { display: block; height: 100%; min-width: 3px; background: var(--accent); }
+  .card .meta { padding: 9px 10px 11px; display: flex; flex-direction: column;
+                gap: 5px; min-height: 66px; }
+  .card .t { font-size: 13px; font-weight: 600; line-height: 1.32; height: 2.64em;
+             display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+             overflow: hidden; }
+  .card .s { margin-top: auto; font-size: 11.5px; color: #c9c9d4; display: flex; gap: 7px; }
+  /* detail */
+  .sheet { position: fixed; inset: 0; z-index: 40; display: none; overflow-y: auto;
+           background: #08080a; }
+  .sheet.open { display: block; }
+  body.locked { overflow: hidden; }
+  .hero { position: relative; min-height: 320px; padding: 40px 26px 26px;
+          display: flex; gap: 30px; align-items: flex-end;
+          background-size: cover; background-position: center 20%; }
+  .hero::after { content: ""; position: absolute; inset: 0;
+    background:
+      linear-gradient(90deg, rgba(8,8,10,.96) 0%, rgba(8,8,10,.80) 45%, rgba(8,8,10,.30) 100%),
+      linear-gradient(180deg, rgba(8,8,10,.30) 0%, rgba(8,8,10,.90) 65%, #08080a 100%); }
+  .hero > * { position: relative; z-index: 1; }
+  .hero img.poster { width: 150px; border-radius: 10px; box-shadow: 0 12px 40px #000; }
+  .hero .info { max-width: 720px; }
+  .hero h1 { margin: 0 0 8px; font-size: 30px; line-height: 1.15; }
+  .hero .sub { color: var(--dim); font-size: 13px; margin-bottom: 12px; }
+  .hero p { color: #cfcfd8; font-size: 14px; max-height: 5.6em; overflow: hidden; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 700; cursor: pointer; border-radius: 9px;
+           border: 1px solid var(--line); background: var(--card2); color: var(--fg); padding: 11px 18px; }
+  button:hover { border-color: #44444f; }
+  button.primary { background: var(--accent); border-color: var(--accent); }
+  button.primary:hover { background: var(--accent2); }
+  button.on { border-color: var(--accent); color: var(--accent2); background: #e11d2e14; }
+  button:disabled { opacity: .55; cursor: progress; }
+  .close { position: absolute; top: 18px; right: 22px; z-index: 2; padding: 8px 14px; }
+  .eps { padding: 4px 26px 60px; }
+  .ep { display: flex; gap: 14px; padding: 12px; border: 1px solid var(--line);
+        border-radius: 10px; margin-bottom: 8px; cursor: pointer; background: var(--card);
+        transition: border-color .12s, background .12s; }
+  .ep:hover { border-color: var(--accent); background: var(--card2); }
+  .ep .n { color: var(--accent2); font-weight: 700; min-width: 44px; }
+  .ep .d { color: var(--dim); font-size: 12px; }
+  .ep .play { color: var(--dim); font-size: 12px; align-self: center; margin-left: auto; }
+  .ep:hover .play { color: var(--accent2); }
+  .seasons { display: flex; gap: 8px; padding: 0 26px 14px; flex-wrap: wrap; }
+  .seasons button { padding: 7px 14px; font-size: 13px; }
+  .seasons button.on { border-color: var(--accent); color: var(--accent2); }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+           background: var(--card2); border: 1px solid var(--line); border-radius: 10px;
+           padding: 12px 18px; font-size: 13px; z-index: 60; display: none; max-width: 80vw; }
+  .toast.show { display: block; }
+  .spinner { width: 15px; height: 15px; border: 2px solid #fff5; border-top-color: #fff;
+             border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .empty { color: var(--dim); padding: 40px 0; }
+  /* player */
+  .player { position: fixed; inset: 0; z-index: 80; display: none; background: #000; }
+  .player.open { display: flex; flex-direction: column; }
+  .player video { flex: 1; width: 100%; min-height: 0; background: #000; }
+  .player .top { position: absolute; top: 0; left: 0; right: 0; display: flex; gap: 12px;
+                 align-items: center; padding: 14px 18px; z-index: 2;
+                 background: linear-gradient(180deg, #000000cc, transparent); }
+  .player .top .t { font-weight: 700; font-size: 14px; color: #fff;
+                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player .top .spacer { flex: 1; }
+  .player .top button { padding: 8px 14px; }
+  .player .bar2 { display: flex; gap: 10px; align-items: center; padding: 10px 18px;
+                  background: #0b0b0d; border-top: 1px solid var(--line); font-size: 12px;
+                  color: var(--dim); flex-wrap: wrap; }
+  .player .bar2 button { padding: 6px 12px; font-size: 12px; }
+  .player .bar2 .hint { margin-left: auto; }
+  /* login */
+  .modal { position: fixed; inset: 0; z-index: 70; display: none; place-items: center;
+           background: #000000cc; backdrop-filter: blur(4px); }
+  .modal.open { display: grid; }
+  .modal form { width: min(380px, 90vw); background: var(--card); border: 1px solid var(--line);
+                border-radius: 14px; padding: 24px; display: flex; flex-direction: column; gap: 12px; }
+  .modal h3 { margin: 0 0 4px; font-size: 18px; }
+  .modal input { padding: 11px 13px; border-radius: 9px; border: 1px solid var(--line);
+                 background: var(--card2); color: var(--fg); font: inherit; }
+  .modal .err { color: var(--accent2); font-size: 12px; min-height: 1em; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Flick<span>.</span></div>
+  <input id="q" type="search" placeholder="Cari film atau serial…" autocomplete="off">
+  <select id="quality" title="Kualitas">
+    <option value="">auto</option>
+    <option value="1080p">1080p</option>
+    <option value="720p">720p</option>
+    <option value="360p">360p</option>
+  </select>
+  <div class="who" id="who">—</div>
+</header>
+
+<main>
+  <div class="tabs" id="tabs">
+    <button class="on" data-view="trending">Semua</button>
+    <button data-view="movie">Film</button>
+    <button data-view="series">Serial</button>
+    <button data-view="history">Lanjut Tonton</button>
+    <button data-view="watchlist">Watchlist</button>
+    <button data-view="favourites">Favorit</button>
+  </div>
+  <h2 id="section">Trending</h2>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" style="display:none">Tidak ada hasil.</div>
+</main>
+
+<div class="sheet" id="sheet">
+  <button class="close" onclick="closeSheet()">Tutup ✕</button>
+  <div class="hero" id="hero">
+    <img class="poster" id="dPoster" alt="">
+    <div class="info">
+      <h1 id="dTitle">—</h1>
+      <div class="sub" id="dSub"></div>
+      <p id="dOverview"></p>
+      <div class="actions">
+        <button class="primary" id="playBtn" onclick="play()">▶ Tonton</button>
+        <button id="mpvBtn" onclick="play('mpv')" title="Buka di mpv (window terpisah)">mpv</button>
+        <button id="wlBtn" onclick="toggleWatchlist()" title="Watchlist">+ Watchlist</button>
+        <button id="favBtn" onclick="toggleFavourite()" title="Favorit">♡ Favorit</button>
+        <span id="playHint" style="color:var(--dim);font-size:12px"></span>
+      </div>
+    </div>
+  </div>
+  <div class="seasons" id="seasons"></div>
+  <div class="eps" id="eps"></div>
+</div>
+
+<div class="player" id="player">
+  <div class="top">
+    <div class="t" id="pTitle">—</div>
+    <div class="spacer"></div>
+    <button onclick="closePlayer()">Tutup ✕</button>
+  </div>
+  <video id="vid" playsinline crossorigin="anonymous">
+    <track id="subTrack" kind="subtitles" srclang="id" label="Indonesia" default>
+  </video>
+  <div class="bar2">
+    <button id="subBtn" onclick="toggleSubs()">CC: on</button>
+    <select id="pQuality" onchange="setLevel(this.value)"></select>
+    <span id="pInfo">—</span>
+    <span class="hint" id="pState"></span>
+  </div>
+</div>
+
+<div class="modal" id="login">
+  <form onsubmit="doLogin(event)">
+    <h3>Masuk ke Flick</h3>
+    <input id="lId" placeholder="email atau username" autocomplete="username">
+    <input id="lPw" type="password" placeholder="password" autocomplete="current-password">
+    <div class="err" id="lErr"></div>
+    <button class="primary" type="submit" id="lBtn">Masuk</button>
+  </form>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="/assets/hls.light.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let current = null;        // detail payload
+let history = [];          // local resume list
+let currentEp = 1;
+let currentSeason = 1;
+let view = "trending";
+let lastResults = [];
+let loggedIn = false;
+
+function toast(msg, ms = 6000) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(t._h);
+  if (ms) t._h = setTimeout(() => t.classList.remove("show"), ms);
+}
+
+async function jget(url) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error((await r.text()).slice(0, 160));
+  return r.json();
+}
+
+async function jpost(url, body) {
+  const r = await fetch(url, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return r.json();
+}
+
+function fmtTime(sec) {
+  if (!sec) return "";
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+// ------------------------------------------------------------------- cards
+
+function card(item, opts = {}) {
+  const el = document.createElement("div");
+  el.className = "card";
+  const img = document.createElement("img");
+  img.loading = "lazy";
+  if (item.posterPath) img.src = "/img?u=" + encodeURIComponent(item.posterPath);
+  el.append(img);
+
+  const q = (item.quality || "").toString();
+  if (/^\d{3,4}p$/.test(q)) {
+    const chip = document.createElement("div");
+    chip.className = "chip";
+    chip.textContent = q;
+    el.append(chip);
+  }
+  if (opts.progress > 0) {
+    const bar = document.createElement("div");
+    bar.className = "bar";
+    bar.innerHTML = `<i style="width:${Math.min(100, opts.progress * 100).toFixed(1)}%"></i>`;
+    el.append(bar);
+  }
+
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const t = document.createElement("div");
+  t.className = "t";
+  t.textContent = item.title || item.name || "—";
+  const s = document.createElement("div");
+  s.className = "s";
+  const year = (item.year || item.releaseDate || item.firstAirDate || "").toString().slice(0, 4);
+  const kind = item.type || item.contentType;
+  const label = kind === "series" || kind === "tv_series" ? "serial" : "film";
+  const extra = opts.progress > 0 && item.position ? fmtTime(item.position) : label;
+  s.innerHTML = `<span>${year || ""}</span><span>${extra}</span>`;
+  meta.append(t, s);
+  el.append(meta);
+
+  el.onclick = () => openDetail(item.slug, item);
+  return el;
+}
+
+function render(items, opts = {}) {
+  lastResults = items;
+  const grid = $("grid");
+  grid.innerHTML = "";
+  $("empty").style.display = items.length ? "none" : "block";
+  items.forEach((it) => grid.append(card(it, opts.one ? opts.one(it) : {})));
+}
+
+// -------------------------------------------------------------------- views
+
+async function loadTrending() {
+  view = "trending";
+  $("section").textContent = "Trending";
+  const data = await jget("/api/trending");
+  const words = (data.trending || []).slice(0, 12);
+  const results = [];
+  for (const w of words.slice(0, 6)) {
+    try {
+      const r = await jget("/api/search?q=" + encodeURIComponent(w));
+      (r.results || []).slice(0, 4).forEach((x) => results.push(x));
+    } catch (e) { /* skip one word */ }
+  }
+  const seen = new Set();
+  render(results.filter((x) => !seen.has(x.slug) && seen.add(x.slug)));
+}
+
+async function loadSearch(q) {
+  view = "search";
+  $("section").textContent = `Hasil untuk “${q}”`;
+  const data = await jget("/api/search?q=" + encodeURIComponent(q));
+  render(data.results || []);
+}
+
+async function loadHistory() {
+  view = "history";
+  $("section").textContent = "Lanjut Tonton";
+  const data = await jget("/api/history");
+  history = data.data || [];
+  render(history, { one: (it) => ({ progress: it.duration ? it.position / it.duration : 0 }) });
+}
+
+async function loadWatchlist() {
+  view = "watchlist";
+  $("section").textContent = "Watchlist";
+  const data = await jget("/api/watchlist");
+  if (data.error) { toast("Watchlist: " + data.error); return render([]); }
+  render(data.data || []);
+}
+
+async function loadFavourites() {
+  view = "favourites";
+  $("section").textContent = "Favorit";
+  const data = await jget("/api/favourites");
+  if (data.error) { toast("Favorit: " + data.error); return render([]); }
+  render(data.data || []);
+}
+
+function filterBy(kind) {
+  view = kind;
+  $("section").textContent = kind === "movie" ? "Film" : "Serial";
+  const items = lastResults.filter((x) => {
+    const t = x.type || x.contentType;
+    return kind === "movie" ? (t === "movie") : (t === "series" || t === "tv_series");
+  });
+  render(items);
+}
+
+$("tabs").addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  [...$("tabs").children].forEach((x) => x.classList.toggle("on", x === b));
+  const v = b.dataset.view;
+  if (v === "trending") return loadTrending();
+  if (v === "history") return loadHistory();
+  if (v === "watchlist") return loadWatchlist();
+  if (v === "favourites") return loadFavourites();
+  return filterBy(v);
+});
+
+// ------------------------------------------------------------------- detail
+
+async function openDetail(slug, seed) {
+  try {
+    const d = await jget("/api/detail?slug=" + encodeURIComponent(slug));
+    current = d;
+    current.slug = slug;
+    current.type = (seed && (seed.type || seed.contentType)) ||
+      (d.seasons && d.seasons.length ? "series" : "movie");
+    currentSeason = 1;
+    currentEp = 1;
+
+    $("dTitle").textContent = d.title || d.name || slug;
+    $("dPoster").src = d.posterPath ? "/img?u=" + encodeURIComponent(d.posterPath) : "";
+    const bits = [];
+    const year = (d.releaseDate || d.firstAirDate || "").slice(0, 4);
+    if (year) bits.push(year);
+    if (d.runtime) bits.push(d.runtime + " mnt");
+    if (d.numberOfSeasons) bits.push(d.numberOfSeasons + " season");
+    if (d.quality) bits.push(d.quality);
+    if (d.voteAverage) bits.push("★ " + Number(d.voteAverage).toFixed(1));
+    if (d.genres) bits.push(d.genres.map((g) => g.name).join(", "));
+    $("dSub").textContent = bits.join("  ·  ");
+    $("dOverview").textContent = d.overview || "";
+    $("hero").style.backgroundImage = d.backdropPath
+      ? `url(/img?u=${encodeURIComponent(d.backdropPath)})` : "none";
+
+    const resume = history.find((h) => h.slug === slug);
+    const btn = $("playBtn");
+    btn.disabled = false;
+    btn.textContent = resume && resume.position > 30
+      ? `▶ Lanjut ${fmtTime(resume.position)}` : "▶ Tonton";
+    btn.dataset.start = resume && resume.position > 30 ? resume.position : "";
+    $("playHint").textContent = "";
+    $("sheet").classList.add("open");
+    document.body.classList.add("locked");
+    renderSeasons(d);
+    loadMembership(slug);
+  } catch (e) {
+    toast("Gagal memuat detail: " + e.message);
+  }
+}
+
+async function loadMembership(slug) {
+  try {
+    const m = await jget("/api/membership?slug=" + encodeURIComponent(slug));
+    $("wlBtn").classList.toggle("on", !!m.inWatchlist);
+    $("wlBtn").textContent = m.inWatchlist ? "✓ Watchlist" : "+ Watchlist";
+    $("favBtn").classList.toggle("on", !!m.isFavourite);
+    $("favBtn").textContent = m.isFavourite ? "♥ Favorit" : "♡ Favorit";
+  } catch (e) { /* ignore */ }
+}
+
+async function toggleWatchlist() {
+  if (!current) return;
+  const adding = !$("wlBtn").classList.contains("on");
+  const r = await jpost("/api/watchlist", {
+    slug: current.slug, type: current.type, action: adding ? "add" : "remove",
+  });
+  if (!r.ok) return toast("Watchlist gagal: " + (r.raw || r.error || r.status));
+  $("wlBtn").classList.toggle("on", adding);
+  $("wlBtn").textContent = adding ? "✓ Watchlist" : "+ Watchlist";
+  toast(adding ? "Ditambah ke watchlist" : "Dihapus dari watchlist", 2500);
+}
+
+async function toggleFavourite() {
+  if (!current) return;
+  const adding = !$("favBtn").classList.contains("on");
+  const r = await jpost("/api/favourite", {
+    slug: current.slug, type: current.type, action: adding ? "add" : "remove",
+  });
+  if (!r.ok) return toast("Favorit gagal: " + (r.raw || r.error || r.status));
+  $("favBtn").classList.toggle("on", adding);
+  $("favBtn").textContent = adding ? "♥ Favorit" : "♡ Favorit";
+  toast(adding ? "Ditambah ke favorit" : "Dihapus dari favorit", 2500);
+}
+
+function closeSheet() {
+  $("sheet").classList.remove("open");
+  document.body.classList.remove("locked");
+}
+
+function renderSeasons(d) {
+  const box = $("seasons"), eps = $("eps");
+  box.innerHTML = ""; eps.innerHTML = "";
+  const seasons = d.seasons || [];
+  if (!seasons.length) return;
+  seasons.forEach((s) => {
+    const b = document.createElement("button");
+    b.textContent = s.name || ("Season " + s.seasonNumber);
+    b.className = s.seasonNumber === currentSeason ? "on" : "";
+    b.onclick = () => { currentSeason = s.seasonNumber; renderSeasons(d); };
+    box.append(b);
+  });
+  loadEpisodes(d.slug);
+}
+
+async function loadEpisodes(slug) {
+  const eps = $("eps");
+  eps.innerHTML = "<div class='empty'>Memuat episode…</div>";
+  try {
+    const data = await jget(`/api/season?slug=${encodeURIComponent(slug)}&n=${currentSeason}`);
+    const list = (data.season && data.season.episodes) || [];
+    eps.innerHTML = "";
+    list.forEach((ep) => {
+      const row = document.createElement("div");
+      row.className = "ep";
+      row.innerHTML = `<div class="n">E${String(ep.episodeNumber).padStart(2, "0")}</div>
+        <div><div>${ep.name || "Episode " + ep.episodeNumber}</div>
+        <div class="d">${(ep.airDate || "").slice(0, 10)} · ${ep.runtime || "?"} mnt</div></div>
+        <div class="play">▶ putar</div>`;
+      row.onclick = () => { currentEp = ep.episodeNumber; play(); };
+      eps.append(row);
+    });
+    if (!list.length) eps.innerHTML = "<div class='empty'>Tidak ada episode.</div>";
+  } catch (e) {
+    eps.innerHTML = "<div class='empty'>Gagal memuat episode.</div>";
+  }
+}
+
+// ------------------------------------------------------------------- player
+
+let hls = null;
+let pEntry = null;
+let pTimer = null;
+
+async function play(mode = "web") {
+  if (!current) return;
+  const btn = $("playBtn");
+  const start = btn.dataset.start ? Number(btn.dataset.start) : null;
+  const label = btn.textContent;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> menyiapkan…';
+  $("playHint").textContent = "gerbang iklan 15 detik + claim sesi";
+  try {
+    const data = await jpost("/api/play", {
+      slug: current.slug,
+      type: current.type,
+      season: currentSeason,
+      episode: currentEp,
+      quality: $("quality").value || null,
+      start,
+      mode,
+    });
+    if (!data.ok) throw new Error(data.error || "gagal");
+    btn.textContent = label;
+    btn.disabled = false;
+    $("playHint").textContent = "";
+    if (mode === "mpv") {
+      toast(`▶ ${data.quality} — diputar di mpv: ${data.title}`);
+    } else {
+      openPlayer(data);
+    }
+    setTimeout(loadHistory, 4000);
+  } catch (e) {
+    btn.textContent = label;
+    btn.disabled = false;
+    $("playHint").textContent = "";
+    toast("Gagal: " + e.message);
+  }
+}
+
+function openPlayer(data) {
+  const v = $("vid");
+  $("pTitle").textContent = data.title || current.title || current.name || "";
+  $("pInfo").textContent = `${data.quality} · ${data.segments} segmen`;
+  $("pState").textContent = "";
+  $("player").classList.add("open");
+  document.body.classList.add("locked");
+
+  pEntry = {
+    slug: current.slug, type: current.type, season: currentSeason, episode: currentEp,
+    quality: data.quality, title: current.title || current.name,
+    posterPath: current.posterPath, backdropPath: current.backdropPath,
+  };
+
+  const track = $("subTrack");
+  if (data.sub) track.src = data.sub; else track.removeAttribute("src");
+
+  if (hls) { hls.destroy(); hls = null; }
+  const resume = Number(data.start) || 0;
+
+  if (window.Hls && Hls.isSupported()) {
+    hls = new Hls({ enableWorker: true, maxBufferLength: 24, backBufferLength: 30 });
+    hls.loadSource(data.url);
+    hls.attachMedia(v);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => {
+      fillLevels();
+      if (resume > 5) v.currentTime = resume;
+      v.play().catch(() => { $("pState").textContent = "tekan play untuk mulai"; });
+    });
+    hls.on(Hls.Events.LEVEL_SWITCHED, () => {
+      if (hls) $("pQuality").value = String(hls.currentLevel);
+    });
+    hls.on(Hls.Events.ERROR, (_e, d) => {
+      if (d && d.fatal) $("pState").textContent = "error: " + d.details;
+    });
+  } else if (v.canPlayType("application/vnd.apple.mpegurl")) {
+    v.src = data.url;
+    v.addEventListener("loadedmetadata", () => {
+      if (resume > 5) v.currentTime = resume;
+      v.play().catch(() => {});
+    }, { once: true });
+  } else {
+    toast("Webview ini nggak support HLS — pakai tombol mpv");
+  }
+
+  v.controls = true;
+  v.onloadedmetadata = () => {
+    if (v.textTracks && v.textTracks.length) v.textTracks[0].mode = "showing";
+  };
+  startProgress();
+
+  // WebKitGTK needs the GStreamer codec plugins to decode H.264; without them the
+  // element stays 0x0 and only the controls show. Say so instead of hanging.
+  clearTimeout(window._codecTimer);
+  window._codecTimer = setTimeout(() => {
+    if (!v.videoWidth && $("player").classList.contains("open")) {
+      $("pState").innerHTML = "codec belum ada — <b>sudo pacman -S --needed gst-plugins-base gst-plugins-good gst-plugins-bad gst-libav</b>, atau pakai tombol mpv";
+    }
+  }, 12000);
+}
+
+function fillLevels() {
+  const sel = $("pQuality");
+  sel.innerHTML = "";
+  if (!hls || !hls.levels) return;
+  // the proxy already hands us one variant, so a picker only makes sense when
+  // the master really exposes several.
+  if (hls.levels.length <= 1) { sel.style.display = "none"; return; }
+  sel.style.display = "";
+  hls.levels.forEach((l, i) => {
+    const o = document.createElement("option");
+    o.value = String(i);
+    o.textContent = l.height ? `${l.height}p` : `${Math.round(l.bitrate / 1000)}kbps`;
+    sel.append(o);
+  });
+  sel.value = String(hls.currentLevel);
+}
+
+function setLevel(v) {
+  if (hls) hls.currentLevel = Number(v);
+}
+
+function toggleSubs() {
+  const v = $("vid");
+  const t = v.textTracks && v.textTracks[0];
+  if (!t) return;
+  t.mode = t.mode === "showing" ? "hidden" : "showing";
+  $("subBtn").textContent = "CC: " + (t.mode === "showing" ? "on" : "off");
+}
+
+function startProgress() {
+  clearInterval(pTimer);
+  pTimer = setInterval(reportProgress, 5000);
+}
+
+async function reportProgress() {
+  const v = $("vid");
+  if (!pEntry || !v.duration || v.paused) return;
+  try {
+    await jpost("/api/progress", {
+      ...pEntry, position: v.currentTime, duration: v.duration,
+    });
+  } catch (e) { /* offline is fine */ }
+}
+
+function closePlayer() {
+  const v = $("vid");
+  reportProgress();
+  clearInterval(pTimer);
+  v.pause();
+  v.removeAttribute("src");
+  v.load();
+  if (hls) { hls.destroy(); hls = null; }
+  $("player").classList.remove("open");
+  document.body.classList.remove("locked");
+  loadHistory().then(updateResumeLabel);
+}
+
+function updateResumeLabel() {
+  if (!current) return;
+  const r = history.find((h) => h.slug === current.slug);
+  const btn = $("playBtn");
+  btn.textContent = r && r.position > 30 ? `▶ Lanjut ${fmtTime(r.position)}` : "▶ Tonton";
+  btn.dataset.start = r && r.position > 30 ? r.position : "";
+}
+
+// -------------------------------------------------------------------- login
+
+async function doLogin(ev) {
+  ev.preventDefault();
+  const btn = $("lBtn");
+  btn.disabled = true;
+  $("lErr").textContent = "";
+  const r = await jpost("/api/login", { identifier: $("lId").value, password: $("lPw").value });
+  btn.disabled = false;
+  if (!r.ok) {
+    $("lErr").textContent = r.captcha ? "Server minta Turnstile — login via CLI" : (r.error || "gagal");
+    return;
+  }
+  loggedIn = true;
+  $("login").classList.remove("open");
+  $("who").textContent = "@" + r.username;
+  toast(`Masuk sebagai ${r.username} (${r.plan || "-"})`, 3000);
+  loadHistory();
+}
+
+// --------------------------------------------------------------------- boot
+
+let timer;
+$("q").addEventListener("input", (e) => {
+  clearTimeout(timer);
+  const v = e.target.value;
+  timer = setTimeout(() => (v.trim() ? loadSearch(v) : loadTrending()), 350);
+});
+
+(async function boot() {
+  try {
+    const st = await jget("/api/status");
+    loggedIn = !!st.user;
+    $("who").textContent = st.user ? "@" + st.user : "belum login";
+  } catch (e) { /* ignore */ }
+  try {
+    const h = await jget("/api/history");
+    history = h.data || [];
+  } catch (e) { /* ignore */ }
+  await loadTrending();
+  if (!loggedIn) $("login").classList.add("open");
+
+  // deep link: /?play=<slug>[&type=series][&season=1&episode=2] jumps straight
+  // into the player — handy from the desktop launcher and for testing.
+  const params = new URLSearchParams(location.search);
+  const auto = params.get("play");
+  if (auto) {
+    await openDetail(auto);
+    if (params.get("type")) {
+      const t = params.get("type");
+      if (t === "serial" || t === "series") activeType = "series";
+    }
+    setTimeout(() => play(), 1200);
+  }
+})();
+
+setInterval(async () => {
+  try {
+    const st = await jget("/api/status");
+    const base = st.user ? "@" + st.user : "belum login";
+    $("who").textContent = st.playing ? `▶ ${st.quality} · ${base}` : base;
+  } catch (e) { /* ignore */ }
+}, 8000);
+</script>
+</body>
+</html>
