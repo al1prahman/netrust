@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""flick-web.py — local web UI for IDLIX (catalog, watchlist, favourites, resume).
+"""netrust-web.py — local web UI for IDLIX (catalog, watchlist, favourites, resume).
 
 Serves a single-page app on 127.0.0.1 and talks to api.idlixku.com server-side,
-so the browser never touches Cloudflare. Playback goes through flickd's local HLS
+so the browser never touches Cloudflare. Playback goes through netrustd's local HLS
 proxy (token auto-renew), and mpv position is tracked over its IPC socket so
 "Lanjut Tonton" resumes where you stopped.
 
-  ./flick-web.py                 # http://127.0.0.1:8088
-  ./flick-web.py --port 9000 --open
+  ./netrust-web.py                 # http://127.0.0.1:8088
+  ./netrust-web.py --port 9000 --open
 """
 
 from __future__ import annotations
@@ -28,12 +28,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import flick      # noqa: E402
-import flickd     # noqa: E402
+import netrust      # noqa: E402
+import netrustd     # noqa: E402
 
 TMDB = "https://image.tmdb.org/t/p/"
-HISTORY = os.path.expanduser("~/.cache/flick/history.json")
-IPC = "/tmp/flick-mpv.sock"
+HISTORY = os.path.expanduser("~/.cache/netrust/history.json")
+IPC = "/tmp/netrust-mpv.sock"
 STATE = {"session": None, "proxy": None, "player": None, "title": "",
          "quality": "", "error": "", "slug": "", "type": "", "season": 1, "episode": 1}
 LOCK = threading.Lock()
@@ -43,7 +43,7 @@ LOCK = threading.Lock()
 
 def web(path: str, auth: bool = False) -> tuple[int, bytes]:
     """API call with the browser UA (the only UA the free tier answers)."""
-    return flick.call("GET", path, auth=auth, ua=flick.WEB_UA)
+    return netrust.call("GET", path, auth=auth, ua=netrust.WEB_UA)
 
 
 def web_json(path: str, auth: bool = False) -> tuple[int, dict]:
@@ -55,7 +55,7 @@ def web_json(path: str, auth: bool = False) -> tuple[int, dict]:
 
 
 def username() -> str:
-    return (flick.load_session() or {}).get("username", "")
+    return (netrust.load_session() or {}).get("username", "")
 
 
 def content_id(slug: str, kind: str | None = None) -> tuple[str, str]:
@@ -147,15 +147,15 @@ def start_playback(slug: str, kind: str, season: int, episode: int,
     with LOCK:
         stop_playback()
         try:
-            session = flickd.Session(slug, season, episode, quality)
-        except SystemExit as e:          # flickd exits on API errors
+            session = netrustd.Session(slug, season, episode, quality)
+        except SystemExit as e:          # netrustd exits on API errors
             STATE["error"] = str(e)
             return {"ok": False, "error": str(e)}
         except Exception as e:
             STATE["error"] = f"{type(e).__name__}: {e}"
             return {"ok": False, "error": STATE["error"]}
 
-        proxy = flickd.serve(session, 0)
+        proxy = netrustd.serve(session, 0)
         port = proxy.server_address[1]
         url = f"http://127.0.0.1:{port}/master.m3u8"
         title = session.claim.get("title", "")
@@ -355,7 +355,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not target.startswith("/"):
                     return self._send(400, b"bad path", "text/plain")
                 req = urllib.request.Request(TMDB + "w500" + target,
-                                             headers={"User-Agent": flick.WEB_UA})
+                                             headers={"User-Agent": netrust.WEB_UA})
                 try:
                     with urllib.request.urlopen(req, timeout=20) as r:
                         return self._send(200, r.read(), r.headers.get("Content-Type", "image/jpeg"))
@@ -384,8 +384,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "error": "content not found"}, 404)
             field = "movieId" if kind == "movie" else "tvSeriesId"
             method = "POST" if body.get("action", "add") == "add" else "DELETE"
-            status, raw = flick.call(method, "/api/watchlist", body={field: uid},
-                                     auth=True, ua=flick.WEB_UA)
+            status, raw = netrust.call(method, "/api/watchlist", body={field: uid},
+                                     auth=True, ua=netrust.WEB_UA)
             return self._json({"ok": status == 200, "status": status,
                                "raw": raw.decode("utf-8", "replace")[:300]})
 
@@ -396,8 +396,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"ok": False, "error": "content not found"}, 404)
             field = "movieId" if kind == "movie" else "tvSeriesId"
             method = "DELETE" if body.get("action") == "remove" else "POST"
-            status, raw = flick.call(method, "/api/watchlist/favourite", body={field: uid},
-                                     auth=True, ua=flick.WEB_UA)
+            status, raw = netrust.call(method, "/api/watchlist/favourite", body={field: uid},
+                                     auth=True, ua=netrust.WEB_UA)
             return self._json({"ok": status == 200, "status": status,
                                "raw": raw.decode("utf-8", "replace")[:300]})
 
@@ -439,7 +439,7 @@ class Handler(BaseHTTPRequestHandler):
 def do_login(identifier: str, password: str) -> dict:
     if not identifier or not password:
         return {"ok": False, "error": "identifier dan password wajib"}
-    status, raw = flick.call("POST", "/api/auth/login",
+    status, raw = netrust.call("POST", "/api/auth/login",
                              body={"identifier": identifier, "password": password})
     text = raw.decode("utf-8", "replace")
     if status != 200:
@@ -449,12 +449,12 @@ def do_login(identifier: str, password: str) -> dict:
             err = text[:120]
         return {"ok": False, "error": err, "captcha": "CAPTCHA" in text}
     payload = json.loads(text)
-    tokens = flick.pick_tokens(payload)
+    tokens = netrust.pick_tokens(payload)
     who = tokens.get("user") or {}
     tokens["session_expires_at"] = payload.get("sessionExpiresAt")
     tokens["user_id"] = who.get("id")
     tokens["username"] = who.get("username")
-    flick.save_session(tokens)
+    netrust.save_session(tokens)
     return {"ok": True, "username": who.get("username"),
             "plan": (who.get("plan") or {}).get("name")}
 
@@ -465,7 +465,7 @@ def main() -> None:
     ap.add_argument("--open", action="store_true", help="open the UI in the default browser")
     args = ap.parse_args()
 
-    flick.jar_load()
+    netrust.jar_load()
     url = f"http://127.0.0.1:{args.port}/"
     try:
         httpd = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)

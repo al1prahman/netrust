@@ -1,16 +1,16 @@
-# Flick
+# netRust
 
 Native Linux client for **IDLIX** — Rust window, no browser, no Windows app.
 Catalog, search, watchlist, favourites, continue-watching, and 1080p playback with
 the player inside the app window, all on top of the API mapped in `API.md`.
 
 ```
-flick.py          CLI + API client (catalog, account, watchlist, play, resume)
-flickd.py         local HLS proxy: playlist rewritten to 127.0.0.1, token auto-renew
-flick-web.py      local UI server (127.0.0.1:8088) + /api/* endpoints
+netrust.py          CLI + API client (catalog, account, watchlist, play, resume)
+netrustd.py         local HLS proxy: playlist rewritten to 127.0.0.1, token auto-renew
+netrust-web.py      local UI server (127.0.0.1:8088) + /api/* endpoints
 ui.html           single-page app: grid, search, detail, episodes, watchlist, player
 desktop/          Rust app (GTK3 + WebKitGTK): own window, no browser
-flick.desktop     desktop entry
+netrust.desktop     desktop entry
 install.sh        build the binary + register it in the menu (per-user, no root)
 API.md            endpoint map + playback chain from the reverse engineering
 docs/             screenshots
@@ -30,8 +30,8 @@ docs/             screenshots
 
 ```bash
 ./install.sh                      # build binary Rust + daftarkan ke menu aplikasi
-flick-desktop                     # window native (server Python di-spawn otomatis)
-./flick-web.py --port 9000 --open # manual, buka di browser
+netrust-desktop                     # window native (server Python di-spawn otomatis)
+./netrust-web.py --port 9000 --open # manual, buka di browser
 ```
 
 Codec webview (sekali saja, butuh sudo) — tanpa ini video di dalam window hitam,
@@ -44,19 +44,19 @@ sudo pacman -S --needed gst-plugins-good gst-plugins-bad gst-libav
 CLI:
 
 ```bash
-./flick.py login                          # sekali, cookie 0600 di ~/.config/flick
-./flick.py search dune
-./flick.py info dune-2021
-./flick.py episodes dune-prophecy-2024 --season 1
-./flick.py play dune-2021 --mpv           # 1080p + subtitle id
-./flick.py play dune-2021 --mpv --quality 720p --start 600
-./flick.py resume                         # lanjut dari posisi terakhir
-./flick.py watchlist                      # lihat
-./flick.py watchlist dune-2021            # tambah
-./flick.py watchlist dune-2021 --remove   # hapus
-./flick.py favourite                      # lihat favorit
-./flick.py history                        # riwayat lokal
-./flick.py ui --open                      # UI web lokal
+./netrust.py login                          # sekali, cookie 0600 di ~/.config/netrust
+./netrust.py search dune
+./netrust.py info dune-2021
+./netrust.py episodes dune-prophecy-2024 --season 1
+./netrust.py play dune-2021 --mpv           # 1080p + subtitle id
+./netrust.py play dune-2021 --mpv --quality 720p --start 600
+./netrust.py resume                         # lanjut dari posisi terakhir
+./netrust.py watchlist                      # lihat
+./netrust.py watchlist dune-2021            # tambah
+./netrust.py watchlist dune-2021 --remove   # hapus
+./netrust.py favourite                      # lihat favorit
+./netrust.py history                        # riwayat lokal
+./netrust.py ui --open                      # UI web lokal
 ```
 
 ## Fitur UI
@@ -72,7 +72,7 @@ CLI:
 - **Lanjut Tonton** — kartu dengan progress bar dari history lokal
 - Pilih kualitas (auto / 1080p / 720p / 360p)
 - Login dari UI (modal otomatis muncul kalau belum ada sesi)
-- Deep link: `flick-desktop` lalu buka `127.0.0.1:8088/?play=dune-2021` langsung main
+- Deep link: `netrust-desktop` lalu buka `127.0.0.1:8088/?play=dune-2021` langsung main
 
 ## Cara kerjanya
 
@@ -82,7 +82,7 @@ CLI:
    `idlixd` menyajikan `http://127.0.0.1:<port>/master.m3u8` dan menandatangani ulang
    tiap segmen (token cuma 1 jam, film bisa 2,5 jam).
 3. mpv dijalankan dengan `--input-ipc-server`; server polling `time-pos`/`duration`
-   tiap 8 detik dan menyimpan ke `~/.cache/flick/history.json` → itu sumber
+   tiap 8 detik dan menyimpan ke `~/.cache/netrust/history.json` → itu sumber
    "Lanjut Tonton" dan `resume`.
 
 ## Endpoint library (hasil probe, dipakai UI & CLI)

@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""flickd.py — local HLS proxy in front of the IDLIX web delivery path.
+"""netrustd.py — local HLS proxy in front of the IDLIX web delivery path.
 
 The redeem URL is signed for ~1 h; a movie is 2.5 h. mpv reads the playlist once
 and keeps it, so the signature has to be renewed underneath it. This serves the
 playlist from 127.0.0.1 and re-signs every segment request (refresh-claim ->
 redeem), so a long movie never dies mid-playback.
 
-  ./flickd.py play dune-2021 [--quality 1080p]
-  ./flickd.py play dune-prophecy-2024 --season 1 --episode 2
-  ./flickd.py play dune-2021 --no-mpv --port 8931     # just serve, print the URL
+  ./netrustd.py play dune-2021 [--quality 1080p]
+  ./netrustd.py play dune-prophecy-2024 --season 1 --episode 2
+  ./netrustd.py play dune-2021 --no-mpv --port 8931     # just serve, print the URL
 """
 
 from __future__ import annotations
@@ -27,7 +27,7 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import flick  # noqa: E402
+import netrust  # noqa: E402
 
 
 class Session:
@@ -35,7 +35,7 @@ class Session:
 
     def __init__(self, slug: str, season: int = 1, episode: int = 1,
                  quality: str | None = None):
-        self.kind, self.content_id, self.label = flick.resolve_content(slug, season, episode)
+        self.kind, self.content_id, self.label = netrust.resolve_content(slug, season, episode)
         self.quality_wanted = quality
         self.token = ""
         self.expires_at = 0.0
@@ -49,16 +49,16 @@ class Session:
 
     # -- session setup -----------------------------------------------------
     def _open(self) -> None:
-        status, raw = flick.call("GET", f"/api/watch/play-info/{self.kind}/{self.content_id}",
-                                 ua=flick.WEB_UA)
+        status, raw = netrust.call("GET", f"/api/watch/play-info/{self.kind}/{self.content_id}",
+                                 ua=netrust.WEB_UA)
         if status != 200:
             sys.exit(f"play-info [{status}] {raw[:200]!r}")
         info = json.loads(raw)
         deadline = time.time() + 120
         claim = None
         while time.time() < deadline:
-            status, raw = flick.call("POST", "/api/watch/session/claim",
-                                     {"gateToken": info["gateToken"]}, ua=flick.WEB_UA)
+            status, raw = netrust.call("POST", "/api/watch/session/claim",
+                                     {"gateToken": info["gateToken"]}, ua=netrust.WEB_UA)
             if status != 200:
                 sys.exit(f"claim [{status}] {raw[:200]!r}")
             data = json.loads(raw)
@@ -82,8 +82,8 @@ class Session:
         path = claim.get("redeemUrl") or "/watch/session/redeem"
         if path.startswith("/watch/"):
             path = "/api" + path
-        status, raw = flick.call("POST", path, {"claim": claim["claim"], "mode": "browser"},
-                                 ua=flick.WEB_UA)
+        status, raw = netrust.call("POST", path, {"claim": claim["claim"], "mode": "browser"},
+                                 ua=netrust.WEB_UA)
         if status != 200:
             sys.exit(f"redeem [{status}] {raw[:200]!r}")
         data = json.loads(raw)
@@ -98,11 +98,11 @@ class Session:
         self.expires_at = float(data.get("expiresAt") or time.time() + 3600)
         if not self.segments:
             self._load_playlist(url, [s.get("path") for s in (data.get("subtitles") or [])])
-            self.subtitle_path = flick.save_subtitles(data.get("subtitles") or [])
+            self.subtitle_path = netrust.save_subtitles(data.get("subtitles") or [])
 
     def _load_playlist(self, master_url: str, subtitle_urls: list) -> None:
         parts = urllib.parse.urlsplit(master_url)
-        status, master = flick.call("GET", master_url, auth=False, ua=flick.WEB_UA)
+        status, master = netrust.call("GET", master_url, auth=False, ua=netrust.WEB_UA)
         if status != 200:
             sys.exit(f"master [{status}] {master[:150]!r}")
         variants, name, bw = [], "", 0
@@ -119,7 +119,7 @@ class Session:
                       None) or max(variants, key=lambda v: v[1])
         base = f"{parts.scheme}://{parts.netloc}{parts.path.rsplit('/', 1)[0]}/"
         query = "?t=" + urllib.parse.quote(self.token, safe="/")
-        status, media = flick.call("GET", base + chosen[2] + query, auth=False, ua=flick.WEB_UA)
+        status, media = netrust.call("GET", base + chosen[2] + query, auth=False, ua=netrust.WEB_UA)
         if status != 200:
             sys.exit(f"variant [{status}] {media[:150]!r}")
         self.quality = chosen[0] or f"{chosen[1] // 1000}kbps"
@@ -150,8 +150,8 @@ class Session:
             body = {"renewalToken": self.renewal}
             if self.progress:
                 body["progressToken"] = self.progress
-            status, raw = flick.call("POST", "/api/watch/session/refresh-claim", body,
-                                     ua=flick.WEB_UA)
+            status, raw = netrust.call("POST", "/api/watch/session/refresh-claim", body,
+                                     ua=netrust.WEB_UA)
             if status != 200:
                 print(f"  renew failed [{status}] {raw[:120]!r}")
                 return False
@@ -177,7 +177,7 @@ class Session:
         for attempt in (0, 1):
             if self.needs_renewal():
                 self.renew()
-            headers = {"User-Agent": flick.WEB_UA, "Referer": "https://z3.idlixku.com/"}
+            headers = {"User-Agent": netrust.WEB_UA, "Referer": "https://z3.idlixku.com/"}
             if range_header:
                 headers["Range"] = range_header
             req = urllib.request.Request(self.segment_url(index), headers=headers)
@@ -261,7 +261,7 @@ def main() -> None:
     p.add_argument("--no-mpv", action="store_true")
     args = ap.parse_args()
 
-    flick.jar_load()
+    netrust.jar_load()
     session = Session(args.slug, args.season, args.episode, args.quality)
     print(f"content : {session.label} [{session.kind} {session.content_id}]")
     print(f"session : {session.claim.get('title')}")

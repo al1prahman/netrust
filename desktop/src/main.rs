@@ -1,4 +1,4 @@
-//! flick-desktop — native window for Flick, a Linux client for IDLIX.
+//! netrust-desktop — native window for netRust, a Linux client for IDLIX.
 //!
 //! Starts the local Python server (if it is not already running) with this
 //! process' environment — so mpv and the webview inherit WAYLAND_DISPLAY — then
@@ -19,7 +19,7 @@ use gtk::{gdk, Application, ApplicationWindow};
 use webkit2gtk::{SettingsExt, WebView, WebViewExt};
 
 fn port() -> u16 {
-    env::var("FLICK_PORT")
+    env::var("NETRUST_PORT")
         .ok()
         .and_then(|p| p.parse().ok())
         .unwrap_or(8088)
@@ -33,28 +33,28 @@ fn is_up(port: u16) -> bool {
     .is_ok()
 }
 
-/// Locate flick-web.py next to the binary, one or two levels up, in the working
-/// directory, or wherever FLICK_HOME points.
+/// Locate netrust-web.py next to the binary, one or two levels up, in the working
+/// directory, or wherever NETRUST_HOME points.
 fn find_server() -> Option<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
-    if let Ok(home) = env::var("FLICK_HOME") {
-        candidates.push(PathBuf::from(home).join("flick-web.py"));
+    if let Ok(home) = env::var("NETRUST_HOME") {
+        candidates.push(PathBuf::from(home).join("netrust-web.py"));
     }
     if let Ok(exe) = env::current_exe() {
         let dir = exe.parent().unwrap_or(Path::new(".")).to_path_buf();
-        candidates.push(dir.join("flick-web.py"));
+        candidates.push(dir.join("netrust-web.py"));
         if let Some(up) = dir.parent() {
-            candidates.push(up.join("flick-web.py"));
+            candidates.push(up.join("netrust-web.py"));
             if let Some(up2) = up.parent() {
-                candidates.push(up2.join("flick-web.py"));
+                candidates.push(up2.join("netrust-web.py"));
             }
         }
     }
     if let Ok(cwd) = env::current_dir() {
-        candidates.push(cwd.join("flick-web.py"));
+        candidates.push(cwd.join("netrust-web.py"));
     }
     if let Some(home) = env::var_os("HOME") {
-        candidates.push(PathBuf::from(home).join("Projects/flick/flick-web.py"));
+        candidates.push(PathBuf::from(home).join("Projects/netrust/netrust-web.py"));
     }
     candidates.into_iter().find(|p| p.is_file())
 }
@@ -75,7 +75,7 @@ fn spawn_server(script: &Path, port: u16) -> Option<Child> {
     let log_path = env::var_os("XDG_CACHE_HOME")
         .map(PathBuf::from)
         .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .map(|d| d.join("flick-desktop.log"));
+        .map(|d| d.join("netrust-desktop.log"));
     let out = log_path
         .as_ref()
         .and_then(|p| OpenOptions::new().create(true).append(true).open(p).ok());
@@ -86,7 +86,7 @@ fn spawn_server(script: &Path, port: u16) -> Option<Child> {
         }
         None => (Stdio::null(), Stdio::null()),
     };
-    Command::new(env::var("FLICK_PYTHON").unwrap_or_else(|_| "python3".into()))
+    Command::new(env::var("NETRUST_PYTHON").unwrap_or_else(|_| "python3".into()))
         .arg(script)
         .arg("--port")
         .arg(port.to_string())
@@ -110,7 +110,7 @@ fn wait_for_server(port: u16) -> bool {
 
 fn main() {
     let port = port();
-    let url = env::var("FLICK_URL").unwrap_or_else(|_| format!("http://127.0.0.1:{port}/"));
+    let url = env::var("NETRUST_URL").unwrap_or_else(|_| format!("http://127.0.0.1:{port}/"));
 
     let sidecar = Rc::new(RefCell::new(Sidecar(None)));
     if !is_up(port) {
@@ -119,20 +119,20 @@ fn main() {
                 let child = spawn_server(&script, port);
                 *sidecar.borrow_mut() = Sidecar(child);
                 if !wait_for_server(port) {
-                    eprintln!("flick: server tidak siap — cek ~/.cache/flick-desktop.log");
+                    eprintln!("netrust: server tidak siap — cek ~/.cache/netrust-desktop.log");
                 }
             }
-            None => eprintln!("flick: flick-web.py tidak ditemukan (set FLICK_HOME)"),
+            None => eprintln!("netrust: netrust-web.py tidak ditemukan (set NETRUST_HOME)"),
         }
     }
 
-    let app = Application::builder().application_id("id.flick.Flick").build();
+    let app = Application::builder().application_id("id.netrust.NetRust").build();
     let sidecar_for_app = Rc::clone(&sidecar);
 
     app.connect_activate(move |app| {
         let window = ApplicationWindow::builder()
             .application(app)
-            .title("Flick")
+            .title("netRust")
             .default_width(1280)
             .default_height(800)
             .build();
@@ -157,7 +157,7 @@ fn main() {
 
     // no display at all: fail loudly instead of hanging
     if gtk::init().is_err() {
-        eprintln!("flick: tidak ada display (WAYLAND_DISPLAY / DISPLAY kosong)");
+        eprintln!("netrust: tidak ada display (WAYLAND_DISPLAY / DISPLAY kosong)");
         std::process::exit(1);
     }
 

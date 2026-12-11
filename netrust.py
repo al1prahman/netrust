@@ -1,20 +1,20 @@
 #!/usr/bin/env python3
-"""flick.py — probe client for the IDLIX API (api.idlixku.com).
+"""netrust.py — probe client for the IDLIX API (api.idlixku.com).
 
-Stdlib only. No dependencies. Token cache in ~/.config/flick/session.json.
+Stdlib only. No dependencies. Token cache in ~/.config/netrust/session.json.
 
-  ./flick.py trending
-  ./flick.py search dune
-  ./flick.py info dune-2021
-  ./flick.py plans
-  ./flick.py login                  # prompts for email/username + password
-  ./flick.py login --turnstile TOK  # when the server answers CAPTCHA_REQUIRED
-  ./flick.py whoami
-  ./flick.py refresh
-  ./flick.py play dune-2021         # discovers the playback route, prints raw
-  ./flick.py play dune-2021 --mpv   # ...and hands masterUrl to mpv
-  ./flick.py raw GET /api/movies/dune-2021
-  ./flick.py raw POST /api/auth/refresh --json '{"refreshToken":"..."}'
+  ./netrust.py trending
+  ./netrust.py search dune
+  ./netrust.py info dune-2021
+  ./netrust.py plans
+  ./netrust.py login                  # prompts for email/username + password
+  ./netrust.py login --turnstile TOK  # when the server answers CAPTCHA_REQUIRED
+  ./netrust.py whoami
+  ./netrust.py refresh
+  ./netrust.py play dune-2021         # discovers the playback route, prints raw
+  ./netrust.py play dune-2021 --mpv   # ...and hands masterUrl to mpv
+  ./netrust.py raw GET /api/movies/dune-2021
+  ./netrust.py raw POST /api/auth/refresh --json '{"refreshToken":"..."}'
 """
 
 from __future__ import annotations
@@ -34,8 +34,8 @@ import urllib.parse
 import urllib.request
 
 API = "https://api.idlixku.com"
-UA = os.environ.get("FLICK_UA", "IDLIX-Android/0.1.58")
-SESSION = os.path.expanduser("~/.config/flick/session.json")
+UA = os.environ.get("NETRUST_UA", "IDLIX-Android/0.1.58")
+SESSION = os.path.expanduser("~/.config/netrust/session.json")
 
 
 # --------------------------------------------------------------------------- http
@@ -314,7 +314,7 @@ def cmd_login(args) -> None:
     if "CAPTCHA" in text:
         print("Server wants a Turnstile token. Get one from:")
         print("  https://api.idlixku.com/api/auth/turnstile/challenge?lang=id")
-        print("then: ./flick.py login --turnstile <TOKEN>")
+        print("then: ./netrust.py login --turnstile <TOKEN>")
         return show(status, raw)
     show(status, raw)
 
@@ -340,7 +340,7 @@ def cmd_sessions(_args) -> None:
 
 WEB_UA = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
           "Chrome/140.0.0.0 Safari/537.36")
-CACHE = os.path.expanduser("~/.cache/flick")
+CACHE = os.path.expanduser("~/.cache/netrust")
 
 
 def cmd_play(args) -> None:
@@ -401,7 +401,7 @@ def cmd_play(args) -> None:
     cmd = mpv_command(playlist, label, sub_path, getattr(args, "start", None))
     print("\n" + " ".join(cmd))
     if args.mpv:
-        sock = "/tmp/flick-mpv-cli.sock"
+        sock = "/tmp/netrust-mpv-cli.sock"
         cmd.insert(-1, f"--input-ipc-server={sock}")
         content_kind, detail = detail_of(args.slug)
         entry = {
@@ -531,7 +531,7 @@ def cmd_raw(args) -> None:
 
 # ------------------------------------------------------------------- library
 
-HISTORY = os.path.expanduser("~/.cache/flick/history.json")
+HISTORY = os.path.expanduser("~/.cache/netrust/history.json")
 
 
 def history_load() -> list:
@@ -653,7 +653,7 @@ def cmd_favourite(args) -> None:
 def cmd_history(args) -> None:
     items = history_load()
     if not items:
-        return print("history kosong — putar sesuatu dulu (flick play ... --mpv)")
+        return print("history kosong — putar sesuatu dulu (netrust play ... --mpv)")
     for it in items[: args.limit]:
         pct = (it.get("position", 0) / it["duration"] * 100) if it.get("duration") else 0
         print(f"  {it.get('slug', ''):<40} {fmt_time(it.get('position')):>6} / "
@@ -674,7 +674,7 @@ def cmd_resume(args) -> None:
 
 
 def cmd_ui(args) -> None:
-    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "flick-web.py")
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "netrust-web.py")
     argv = [sys.executable, script, "--port", str(args.port)]
     if args.open:
         argv.append("--open")
@@ -685,21 +685,21 @@ def cmd_ui(args) -> None:
 
 def main() -> None:
     p = argparse.ArgumentParser(
-        prog="flick",
-        description="Flick — client IDLIX untuk Linux: katalog, watchlist, playback.",
+        prog="netrust",
+        description="netRust — client IDLIX untuk Linux: katalog, watchlist, playback.",
         epilog="""contoh:
-  flick search dune                 cari judul
-  flick info dune-2021              detail film
-  flick episodes dune-prophecy-2024 --season 1
-  flick play dune-2021 --mpv        putar di mpv (1080p, subtitle id)
-  flick play dune-2021 --mpv --quality 720p --start 600
-  flick resume                      lanjut dari posisi terakhir
-  flick watchlist                   lihat watchlist
-  flick watchlist dune-2021         tambah ke watchlist
-  flick watchlist dune-2021 --remove
-  flick favourite                   lihat favorit
-  flick history                     riwayat tontonan lokal
-  flick ui --open                   buka UI web lokal
+  netrust search dune                 cari judul
+  netrust info dune-2021              detail film
+  netrust episodes dune-prophecy-2024 --season 1
+  netrust play dune-2021 --mpv        putar di mpv (1080p, subtitle id)
+  netrust play dune-2021 --mpv --quality 720p --start 600
+  netrust resume                      lanjut dari posisi terakhir
+  netrust watchlist                   lihat watchlist
+  netrust watchlist dune-2021         tambah ke watchlist
+  netrust watchlist dune-2021 --remove
+  netrust favourite                   lihat favorit
+  netrust history                     riwayat tontonan lokal
+  netrust ui --open                   buka UI web lokal
 """,
         formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="cmd", required=True, metavar="<command>")

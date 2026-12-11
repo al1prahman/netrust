@@ -1,8 +1,8 @@
 [package]
-name = "flick-desktop"
+name = "netrust-desktop"
 version = "0.1.0"
 edition = "2021"
-description = "Flick — native window for a Linux IDLIX client"
+description = "netRust — native window for a Linux IDLIX client"
 
 [dependencies]
 gtk = "0.18"

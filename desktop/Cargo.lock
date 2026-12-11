@@ -95,14 +95,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "flick-desktop"
-version = "0.1.0"
-dependencies = [
- "gtk",
- "webkit2gtk",
-]
-
-[[package]]
 name = "futures-channel"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -434,6 +426,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "488016bfae457b036d996092f6cb448677611ce4449e970ceaf42695203f218a"
 dependencies = [
  "autocfg",
+]
+
+[[package]]
+name = "netrust-desktop"
+version = "0.1.0"
+dependencies = [
+ "gtk",
+ "webkit2gtk",
 ]
 
 [[package]]
