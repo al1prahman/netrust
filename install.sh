@@ -25,6 +25,13 @@ fi
 install -m 755 "${HERE}/target/release/netrust-desktop" "${BIN_DIR}/netrust-desktop"
 install -m 755 "${HERE}/target/release/netrust" "${BIN_DIR}/netrust"
 
+# --- runtime data (ui.html + assets) so the binary works from any cwd ---------
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/netrust"
+mkdir -p "${DATA}/assets"
+install -m 644 "${HERE}/ui.html" "${DATA}/ui.html"
+cp -f "${HERE}"/assets/* "${DATA}/assets/"
+echo "data: ${DATA}"
+
 # --- desktop entry -----------------------------------------------------------
 sed "s|@BIN@|${BIN_DIR}/netrust-desktop|g; s|@ICON@|${ICONS}/netrust.svg|g" \
   "${HERE}/netrust.desktop" > "${APPS}/netrust.desktop"

@@ -773,6 +773,14 @@ pub fn find_root() -> Option<PathBuf> {
     if let Ok(cwd) = std::env::current_dir() {
         candidates.push(cwd);
     }
+    // installed layout: ui.html + assets live in the XDG data dir, so the
+    // binary works from the menu no matter where the repo was cloned
+    let data = std::env::var("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .or_else(|_| std::env::var("HOME").map(|h| PathBuf::from(h).join(".local/share")));
+    if let Ok(data) = data {
+        candidates.push(data.join("netrust"));
+    }
     if let Some(home) = std::env::var_os("HOME") {
         candidates.push(PathBuf::from(home).join("Projects/netrust"));
     }
